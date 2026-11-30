@@ -1,0 +1,2561 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>トワツガイカードアリーナ：Re</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.2/peerjs.min.js"></script>
+<style>
+  :root{
+    --bg:#FFFFFF;
+    --bg-deep:#efe6cf;
+    --panel:#fffdf7;
+    --panel-2:#f1e9d4;
+    --line: rgba(60,50,25,0.14);
+    --ink:#2b2416;
+    --ink-dim:#8a7f66;
+    --accent:#b8752f;
+    --accent-soft: rgba(184,117,47,0.16);
+    --danger:#c23f3f;
+
+    --fire:#c94b3f;
+    --water:#2f74a8;
+    --wind:#3f8f3a;
+    --volt:#a6821e;
+    --light:#9c8636;
+    --dark:#6b4fa0;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse at 20% -10%, rgba(184,117,47,0.10), transparent 45%),
+      radial-gradient(ellipse at 100% 0%, rgba(107,79,160,0.06), transparent 40%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"Noto Serif JP", serif;
+    min-height:100vh;
+    overflow-x:hidden;
+    position:relative;
+    transition: background .3s ease;
+  }
+  /* バトル画面専用の背景（白・黒・灰色のランダムグラデーション）。
+     具体的な角度・カラーストップは battle-mode 突入時にJSで body.style.background へ直接設定する。
+     文字が読みづらくならないよう、UIパネル類は不透明な --panel 背景で覆われる。 */
+  body.battle-mode{ background-color:#888; }
+  .feathers{
+    position:fixed; inset:0; pointer-events:none; z-index:0; opacity:0.5;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, rgba(120,100,60,.20), transparent),
+      radial-gradient(1px 1px at 80% 10%, rgba(120,100,60,.16), transparent),
+      radial-gradient(1px 1px at 60% 70%, rgba(120,100,60,.15), transparent),
+      radial-gradient(1px 1px at 30% 85%, rgba(120,100,60,.16), transparent),
+      radial-gradient(1px 1px at 90% 60%, rgba(120,100,60,.12), transparent);
+    background-size: 100% 100%;
+  }
+  h1,h2,h3, .display{ font-family:"Noto Serif JP", serif; letter-spacing:.02em;}
+  #app{ position:relative; z-index:1; max-width:1180px; margin:0 auto; padding:28px 20px 60px;}
+
+  /* ---------- Header ---------- */
+  .masthead{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom:22px; border-bottom:1px solid var(--line); padding-bottom:16px;}
+  .masthead .title{ font-size:28px; font-weight:700;}
+  .masthead .title small{ display:block; font-family:"Noto Serif JP",serif; font-size:12px; color:var(--ink-dim); letter-spacing:.18em; margin-top:4px;}
+  .wing-tag{ font-size:11px; color:var(--ink-dim); border:1px solid var(--line); padding:4px 10px; border-radius:999px 4px 999px 4px;}
+
+  /* ---------- Screens ---------- */
+  .screen{ display:none; animation: fadeIn .35s ease; }
+  .screen.active{ display:block; }
+  @keyframes fadeIn{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+
+  .panel{
+    background: linear-gradient(180deg, var(--panel), var(--panel-2));
+    border:1px solid var(--line);
+    border-radius: 4px 18px 4px 18px;
+    padding:20px;
+  }
+
+  button{
+    font-family:"Noto Serif JP",serif; cursor:pointer; border:none;
+    background: var(--panel-2); color:var(--ink); padding:10px 18px;
+    border-radius: 3px 12px 3px 12px; border:1px solid #000000;
+    font-weight:700; font-size:14px; transition: all .15s ease;
+  }
+  button:hover:not(:disabled){ border-color: var(--accent); color:var(--accent); }
+  button:disabled{ opacity:.35; cursor:not-allowed;}
+  button.primary{ background: var(--accent); color:#1a1408; border-color: var(--accent);}
+  button.primary:hover:not(:disabled){ color:#1a1408; filter:brightness(1.1);}
+  button.ghost{ background:transparent; }
+
+  /* ---------- Title Screen ---------- */
+  #screen-title{ text-align:center; padding:60px 20px;}
+  #screen-title .hero{ font-size:42px; margin:0 0 10px;}
+  #screen-title .hero span{ color:var(--accent);}
+  #screen-title p{ color:var(--ink-dim); max-width:520px; margin:0 auto 34px; line-height:1.8; font-size:14px;}
+  .bird-arc{ font-size:13px; letter-spacing:.3em; color:var(--ink-dim); margin-bottom:18px;}
+
+  /* ---------- Deck Builder ---------- */
+  .deck-toolbar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:var(--panel); border:1px solid var(--line); border-radius:4px 12px 4px 12px; padding:10px 14px; }
+  .deck-toolbar .dt-count{ font-size:20px; font-weight:700; font-family:"Noto Serif JP",serif; white-space:nowrap; }
+  .deck-toolbar .dt-count small{ font-size:12px; color:var(--ink-dim); font-family:"Noto Serif JP",serif; }
+  .deck-toolbar .bar{ height:8px; }
+
+  .deck-grid{
+    display:grid; grid-template-columns: repeat(auto-fill, minmax(76px,1fr)); gap:8px;
+    max-height:420px; overflow-y:auto; padding:2px;
+  }
+  .pool-grid{
+    display:flex; flex-wrap:nowrap; gap:8px; overflow-x:auto; overflow-y:hidden;
+    padding:4px 2px 12px; -webkit-overflow-scrolling:touch;
+  }
+  .pool-grid .mini-card{ flex:0 0 80px; }
+  .deck-grid:empty::after, .pool-grid:empty::after{
+    content:'該当するカードがありません'; font-size:12px; color:var(--ink-dim); padding:14px 0; text-align:center;
+  }
+  .deck-grid:empty::after{ grid-column:1/-1; }
+  .pool-grid:empty::after{ width:100%; }
+  .mini-card{
+    border:1px solid var(--line); border-radius:4px 10px 4px 10px; padding:6px; background:var(--panel);
+    cursor:pointer; position:relative; text-align:center; min-height:88px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; transition:.12s;
+  }
+  .mini-card:hover{ border-color:var(--accent); transform:translateY(-2px); }
+  .mini-card .mc-name{ font-size:10px; font-weight:700; line-height:1.25; color:var(--ink); }
+  .mini-card .mc-sub{ font-size:8.5px; color:var(--ink-dim); }
+  .mini-card .mc-atk{ font-size:11px; font-weight:700; color:var(--accent); }
+  .mini-card .mc-count{
+    position:absolute; top:3px; right:5px; font-size:10px; font-weight:700; color:#1a1408;
+    background:var(--accent); padding:0 5px; border-radius:8px; line-height:1.5;
+  }
+  .mini-card .mc-stepper{
+    display:flex; align-items:center; justify-content:center; gap:6px; margin-top:2px;
+  }
+  .mini-card .mc-step-btn{
+    width:20px; height:20px; border-radius:50%; padding:0; font-size:12px; font-weight:700; line-height:1;
+    background:var(--panel-2); border:1px solid var(--line); color:var(--ink); cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .mini-card .mc-step-btn:hover:not(:disabled){ border-color:var(--accent); color:var(--accent); }
+  .mini-card .mc-step-btn:disabled{ opacity:.35; cursor:not-allowed; }
+  .mini-card .mc-step-n{ font-size:12px; font-weight:700; color:var(--accent); min-width:14px; text-align:center; }
+  .mini-card .mc-leader-star{
+    position:absolute; top:1px; right:2px; background:none; border:none; cursor:pointer;
+    font-size:15px; line-height:1; padding:2px; color:var(--ink-dim); z-index:2;
+  }
+  .mini-card .mc-leader-star:hover{ color:var(--accent); }
+  .mini-card .mc-leader-star.active{ color:var(--accent); }
+  .mini-card.is-leader{ border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); background:linear-gradient(180deg, var(--accent-soft), var(--panel)); }
+  .deck-grid .mini-card{ min-height:104px; }
+  .mini-card.maxed{ opacity:.4; cursor:not-allowed; }
+  .mini-card.maxed:hover{ transform:none; border-color:var(--line); }
+  .mini-card.in-deck{ border-color:var(--accent); }
+  .mini-card.attr-fire{ border-left:3px solid var(--fire); }
+  .mini-card.attr-water{ border-left:3px solid var(--water); }
+  .mini-card.attr-wind{ border-left:3px solid var(--wind); }
+  .mini-card.attr-volt{ border-left:3px solid var(--volt); }
+  .mini-card.attr-light{ border-left:3px solid var(--light); }
+  .mini-card.attr-dark{ border-left:3px solid var(--dark); }
+
+  .attr-pill{ display:inline-flex; align-items:center; gap:6px; font-size:11px; padding:2px 9px; border-radius:999px; font-weight:700; }
+  .attr-fire{ background: rgba(225,82,82,.18); color:var(--fire); }
+  .attr-water{ background: rgba(74,144,196,.18); color:var(--water); }
+  .attr-wind{ background: rgba(95,174,90,.18); color:var(--wind); }
+  .attr-volt{ background: rgba(214,185,60,.18); color:var(--volt); }
+  .attr-light{ background: rgba(232,223,174,.18); color:var(--light); }
+  .attr-dark{ background: rgba(138,107,194,.18); color:var(--dark); }
+
+  .type-tag{ font-size:10px; color:var(--ink-dim); border:1px solid var(--line); padding:1px 6px; border-radius:4px;}
+
+  .leader-picker{ display:grid; grid-template-columns: repeat(auto-fill, minmax(150px,1fr)); gap:10px; margin:12px 0 22px;}
+  .leader-card{
+    border:1px solid var(--line); border-radius:4px 14px 4px 14px; padding:12px; cursor:pointer;
+    background: var(--panel); position:relative; transition:.15s;
+  }
+  .leader-card.selected{ border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .leader-card .name{ font-weight:700; font-size:14px; margin:6px 0 4px;}
+  .leader-card .skill{ font-size:11px; color:var(--ink-dim); line-height:1.5;}
+
+  .filters{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;}
+  .filters button{ padding:5px 12px; font-size:12px; }
+  .filters button.on{ background:var(--accent); color:#1a1408; border-color:var(--accent);}
+
+  .bar{ height:10px; border-radius:6px; background:var(--panel); overflow:hidden; border:1px solid var(--line);}
+  .bar-fill{ height:100%; background:linear-gradient(90deg, var(--accent), #f2cf80); transition:width .2s;}
+
+  .deckselect-row{
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;
+    border:1px solid var(--line); border-radius:4px 14px 4px 14px; padding:16px 18px; margin-bottom:14px;
+    background:var(--panel);
+  }
+  .deckselect-row .dsl-info{ min-width:0; flex:1 1 200px; }
+  .deckselect-row .dsl-name{ font-family:"Noto Serif JP",serif; font-size:17px; font-weight:700; overflow-wrap:break-word; }
+  .deckselect-row .dsl-meta{ font-size:12px; color:var(--ink-dim); margin-top:4px; }
+  .deckselect-row .dsl-breakdown{ font-size:12px; color:var(--ink); text-align:right; flex-shrink:0; white-space:nowrap; }
+  .deckselect-row .dsl-btns{ display:flex; flex-wrap:wrap; gap:8px; flex-shrink:0; }
+  .deckselect-row .dsl-btns button{ padding:9px 14px; white-space:nowrap; }
+  .deckselect-row .dsl-btns button.waiting-btn{
+    background:var(--panel); color:var(--accent); border:1px solid var(--accent);
+    cursor:default; opacity:1; animation: waitingBtnPulse 1.4s ease-in-out infinite;
+  }
+  @keyframes waitingBtnPulse{
+    0%,100%{ box-shadow:0 0 0 0 rgba(184,117,47,.35); }
+    50%{ box-shadow:0 0 0 5px rgba(184,117,47,0); }
+  }
+  @media (max-width: 480px){
+    .deckselect-row{ flex-direction:column; align-items:stretch; }
+    .deckselect-row .dsl-info{ flex:0 0 auto; }
+    .deckselect-row .dsl-breakdown{ text-align:left; white-space:normal; }
+    .deckselect-row .dsl-btns{ width:100%; }
+    .deckselect-row .dsl-btns button{ flex:1 1 auto; }
+  }
+
+  /* ---------- Battle Screen ---------- */
+  .battle-wrap{ display:flex; flex-direction:column; gap:14px;}
+  .hp-row{ display:flex; align-items:center; gap:12px;}
+  .hp-row .who{ width:110px; font-size:13px; font-weight:700; display:flex; flex-direction:column;}
+  .hp-row .who .attrnow{ margin-top:3px;}
+  .hpbar{ flex:1; height:20px; border-radius:10px; background:var(--panel); border:1px solid var(--line); overflow:hidden; position:relative;}
+  .hpbar-fill{ height:100%; transition: width .5s ease; }
+  .hpbar-fill.me{ background: linear-gradient(90deg, #5fae5a, #8fd98a);}
+  .hpbar-fill.enemy{ background: linear-gradient(90deg, #e15252, #f19a9a);}
+  .hpbar .num{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; color:var(--ink); text-shadow:0 1px 2px rgba(255,255,255,.6);}
+
+  .field-board{ display:grid; grid-template-columns: 1fr; gap:10px; }
+  .field-side{ padding:14px; }
+  .field-side .cap{ font-size:11px; color:var(--ink-dim); letter-spacing:.15em; margin-bottom:8px; display:flex; justify-content:space-between;}
+  .field-body{ display:flex; gap:10px; align-items:flex-start; }
+  .field-slots-col{ flex:1; min-width:0; }
+  .leader-box{
+    width:78px; flex-shrink:0; min-height:118px; border:1px solid var(--accent); border-radius:4px 10px 4px 10px;
+    background:linear-gradient(180deg, var(--accent-soft), transparent); padding:6px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:4px;
+  }
+  .leader-box .lb-tag{ font-size:8.5px; letter-spacing:.1em; color:var(--accent); }
+  .leader-box .lb-name{ font-size:10.5px; font-weight:700; color:var(--ink); line-height:1.3; }
+  .leader-box .lb-hp{ font-size:9px; color:var(--ink-dim); }
+  .leader-box.selectable{ cursor:pointer; box-shadow:0 0 0 2px var(--accent); animation:slotPulse 1.4s ease-in-out infinite; }
+  .leader-box.selectable:hover{ background:var(--accent-soft); }
+  .leader-box .stack{ position:absolute; top:2px; right:4px; font-size:10px; color:var(--accent); font-weight:700; }
+  .slots-row{ display:flex; gap:8px; flex-wrap:wrap; }
+  .slot{
+    width:92px; min-height:118px; border:1px dashed var(--line); border-radius:4px 10px 4px 10px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+    font-size:10px; color:var(--ink-dim); padding:6px; position:relative; background:rgba(60,50,25,0.03);
+  }
+  .slot.filled{ border-style:solid; }
+  .slot.selectable{ border-color:var(--accent); border-style:solid; cursor:pointer; box-shadow:0 0 0 1px var(--accent); animation:slotPulse 1.4s ease-in-out infinite; }
+  .slot.selectable:hover{ background:var(--accent-soft); }
+  @keyframes slotPulse{ 0%,100%{ box-shadow:0 0 0 1px var(--accent);} 50%{ box-shadow:0 0 0 3px var(--accent-soft);} }
+  .slot .sname{ font-size:11px; font-weight:700; color:var(--ink); margin-top:4px;}
+  .slot .satk{ color:var(--accent); font-weight:700; margin-top:3px; font-size:11px;}
+  .slot .satk-icon{ color:var(--ink-dim); margin-top:2px; font-size:10px;}
+  .slot .stack{ position:absolute; top:3px; right:5px; font-size:10px; color:var(--accent); font-weight:700;}
+  .leader-slot{ width:92px; min-height:118px; }
+
+  .hand-area{ padding:14px;}
+  .hand-cards{ display:flex; gap:8px; flex-wrap:wrap; min-height:132px;}
+  .hcard{
+    width:96px; min-height:96px; padding:8px; border-radius:4px 12px 4px 12px; border:1px solid var(--line); background:var(--panel);
+    cursor:pointer; transition:.12s; position:relative;
+  }
+  .hcard:hover{ transform: translateY(-4px); border-color:var(--accent); }
+  .hcard.disabled{ opacity:.35; cursor:not-allowed; }
+  .hcard.disabled:hover{ transform:none; border-color:var(--line);}
+  .hcard.selected{ border-color:var(--accent); box-shadow:0 0 0 2px var(--accent); transform:translateY(-4px); }
+  .hcard .tname{ font-size:12px; font-weight:700; margin-top:5px;}
+  .hcard .tdesc{ font-size:9.5px; color:var(--ink-dim); margin-top:4px; line-height:1.4; height:40px; overflow:hidden;}
+  .hcard .tweapon-icon{ font-size:12px; color:var(--accent); margin-top:8px; opacity:.85;}
+  .hcard .tatk{ font-size:14px; font-weight:700; color:var(--accent); margin-top:6px;}
+  .hcard .tcp{ position:absolute; top:6px; right:7px; font-size:10px; background:var(--accent-soft); color:var(--accent); padding:1px 5px; border-radius:8px; font-weight:700;}
+
+  .controls-row{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;}
+  .cp-pips{ display:flex; gap:5px; align-items:center;}
+  .pip{ width:14px; height:14px; border-radius:50%; border:1px solid var(--accent); }
+  .pip.on{ background:var(--accent);}
+
+  .log-panel{ max-height:150px; overflow-y:auto; font-size:12px; color:var(--ink-dim); padding:12px 14px; line-height:1.9;}
+  .log-panel .turn-mark{ color:var(--accent); font-weight:700;}
+
+  .result-overlay{
+    position:fixed; inset:0; background:rgba(10,10,18,.86); z-index:50; display:none;
+    align-items:center; justify-content:center; text-align:center; flex-direction:column; gap:16px;
+  }
+  .result-overlay.show{ display:flex; }
+  .result-overlay .big{ font-size:44px; font-family:"Noto Serif JP",serif; }
+  .result-overlay .big.win{ color:var(--accent);}
+  .result-overlay .big.lose{ color:var(--ink-dim);}
+  /* リザルト画面のボタン：枠線は常にアクセント色のまま、ホバー時のみ中を塗りつぶす */
+  .result-overlay button.primary{
+    background: transparent; color: var(--accent); border-color: var(--accent);
+    transition: background .15s ease, color .15s ease;
+  }
+  .result-overlay button.primary:hover:not(:disabled){
+    background: var(--accent); color:#1a1408; border-color: var(--accent); filter:none;
+  }
+
+  .card-detail-overlay{
+    position:fixed; inset:0; background:rgba(10,10,18,.78); z-index:60; display:none;
+    align-items:flex-end; justify-content:center;
+  }
+  .card-detail-overlay.show{ display:flex; }
+  .card-detail-sheet{
+    width:100%; max-width:480px; background:linear-gradient(180deg, var(--panel), var(--panel-2));
+    border:1px solid var(--line); border-bottom:none; border-radius:16px 16px 0 0;
+    padding:20px 20px 28px; animation:cdSlideUp .2s ease;
+  }
+  @keyframes cdSlideUp{ from{ transform:translateY(24px); opacity:0;} to{ transform:translateY(0); opacity:1;} }
+  .cd-head{ display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .cd-name{ font-family:"Noto Serif JP",serif; font-size:19px; font-weight:700; margin-bottom:10px; }
+  .cd-stats{ display:flex; gap:14px; flex-wrap:wrap; font-size:13px; color:var(--accent); font-weight:700; margin-bottom:12px; }
+  .cd-stats span{ display:flex; align-items:center; gap:4px; }
+  .cd-stats .cd-stat-label{ color:var(--ink-dim); font-weight:400; font-size:11px; }
+  .cd-desc{ font-size:13px; color:var(--ink); line-height:1.8; white-space:pre-wrap; }
+
+  .note{ font-size:11px; color:var(--ink-dim); line-height:1.7; margin-top:10px;}
+  .backlink{ background:none;border:none;color:var(--ink-dim); font-size:18px; text-decoration:underline; cursor:pointer; padding:0;}
+
+  /* ---------- Online Lobby ---------- */
+  .lobby-grid{ display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:20px;}
+  @media (max-width:760px){ .lobby-grid{ grid-template-columns:1fr; } }
+  .lobby-card{ text-align:left;}
+  .lobby-card h3{ margin-top:0; font-size:15px;}
+  .room-code{
+    font-family:"Noto Serif JP",serif; font-size:26px; letter-spacing:.06em; color:var(--accent);
+    background:var(--panel); border:2px solid var(--line); border-radius:4px 12px 4px 12px;
+    padding:10px 14px; margin:10px 0; word-break:break-all;
+    transition: border-color .3s ease, box-shadow .3s ease;
+  }
+  .room-code.waiting{ border-color:var(--accent); animation: roomPulse 1.4s ease-in-out infinite; }
+  .room-code.connected{ border-color:#3ba55d; color:#3ba55d; }
+  @keyframes roomPulse{
+    0%,100%{ box-shadow:0 0 0 0 rgba(184,117,47,.35); }
+    50%{ box-shadow:0 0 0 6px rgba(184,117,47,0); }
+  }
+  .room-code-label{ font-size:11px; color:var(--ink-dim); letter-spacing:.1em; margin-top:6px; }
+  .lobby-status{ font-size:12px; color:var(--ink-dim); min-height:18px;}
+  .conn-badge{
+    display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700;
+    padding:5px 10px; border-radius:999px; background:var(--panel); border:1px solid var(--line);
+    color:var(--ink-dim); margin:6px 0;
+  }
+  .conn-badge .dot{ width:8px; height:8px; border-radius:50%; background:var(--ink-dim); flex-shrink:0; }
+  .conn-badge.waiting{ color:var(--accent); border-color:var(--accent); }
+  .conn-badge.waiting .dot{ background:var(--accent); animation: dotPulse 1.2s ease-in-out infinite; }
+  .conn-badge.connected{ color:#3ba55d; border-color:#3ba55d; }
+  .conn-badge.connected .dot{ background:#3ba55d; }
+  .conn-badge.error{ color:#d0453a; border-color:#d0453a; }
+  .conn-badge.error .dot{ background:#d0453a; }
+  @keyframes dotPulse{ 0%,100%{ opacity:1; } 50%{ opacity:.3; } }
+  input.code-input{
+    width:100%; background:var(--panel); border:1px solid #000000; color:var(--ink);
+    padding:10px 12px; border-radius:4px 12px 4px 12px; font-size:14px; margin:8px 0;
+  }
+  .online-banner{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    background:var(--accent-soft); border:1px solid var(--accent); color:var(--accent);
+    border-radius:4px 10px 4px 10px; padding:8px 14px; font-size:12px; margin-bottom:14px;
+  }
+  .conn-status-banner{
+    display:none; align-items:center; justify-content:space-between; gap:10px;
+    border-radius:4px 10px 4px 10px; padding:8px 14px; font-size:12px; margin-bottom:14px;
+    border:1px solid var(--line);
+  }
+  .conn-status-banner.connecting{ background:rgba(217,164,65,.14); border-color:var(--accent); color:var(--accent); }
+  .conn-status-banner.lost{ background:rgba(225,82,82,.14); border-color:var(--danger); color:var(--danger); }
+  .conn-status-banner.failed{ background:rgba(225,82,82,.2); border-color:var(--danger); color:var(--danger); }
+  .conn-status-banner button{ font-size:11px; padding:5px 12px; }
+
+  .field-side{ position:relative; transition:border-color .25s, box-shadow .25s; }
+  .field-side.active-turn{
+    border-color:var(--accent);
+    box-shadow:0 0 0 1px var(--accent), 0 0 18px rgba(217,164,65,.4);
+    animation:fieldGlow 1.8s ease-in-out infinite;
+  }
+  .field-side.active-turn .cap span:first-child::before{ content:'● '; color:var(--accent); }
+  @keyframes fieldGlow{
+    0%,100%{ box-shadow:0 0 0 1px var(--accent), 0 0 10px rgba(217,164,65,.25); }
+    50%{ box-shadow:0 0 0 1px var(--accent), 0 0 22px rgba(217,164,65,.55); }
+  }
+
+  .hpbar.hit-flash{ animation:hpFlash .5s ease; }
+  @keyframes hpFlash{
+    0%{ filter:brightness(1); }
+    15%{ filter:brightness(2.2) saturate(1.6); }
+    100%{ filter:brightness(1); }
+  }
+  .hp-row.shake{ animation:hpShake .4s ease; }
+  @keyframes hpShake{
+    0%,100%{ transform:translateX(0); }
+    20%{ transform:translateX(-6px); }
+    40%{ transform:translateX(5px); }
+    60%{ transform:translateX(-4px); }
+    80%{ transform:translateX(3px); }
+  }
+  .dmg-popup{
+    position:absolute; right:6px; top:-4px; font-family:"Noto Serif JP",serif;
+    font-size:15px; font-weight:700; color:var(--danger); text-shadow:0 1px 3px rgba(0,0,0,.6);
+    pointer-events:none; animation:dmgFloat 1s ease forwards;
+  }
+  @keyframes dmgFloat{
+    0%{ opacity:0; transform:translateY(4px) scale(.9); }
+    15%{ opacity:1; transform:translateY(-6px) scale(1.15); }
+    100%{ opacity:0; transform:translateY(-32px) scale(1); }
+  }
+
+  .attack-burst{
+    position:fixed; left:50%; top:38%; transform:translate(-50%,-50%) scale(.6);
+    z-index:70; pointer-events:none; text-align:center;
+    opacity:0; animation:burstPop .95s cubic-bezier(.2,1.4,.4,1) forwards;
+  }
+  .attack-burst .ab-ring{
+    position:absolute; left:50%; top:50%; width:220px; height:220px; margin:-110px 0 0 -110px;
+    border-radius:50%; border:3px solid var(--accent); opacity:.7;
+    animation:burstRing .7s ease-out forwards;
+  }
+  .attack-burst.taken .ab-ring{ border-color:var(--danger); }
+  .attack-burst .ab-label{
+    font-family:"Noto Serif JP",serif; font-weight:900; font-size:15px; letter-spacing:.25em;
+    color:var(--accent); text-shadow:0 1px 3px rgba(255,255,255,.6);
+  }
+  .attack-burst.taken .ab-label{ color:var(--danger); }
+  .attack-burst .ab-num{
+    font-family:"Noto Serif JP",serif; font-weight:700; font-size:46px; color:var(--ink);
+    text-shadow:0 0 14px rgba(184,117,47,.5), 0 1px 3px rgba(255,255,255,.7); line-height:1.1;
+  }
+  .attack-burst.taken .ab-num{ text-shadow:0 0 14px rgba(194,63,63,.5), 0 1px 3px rgba(255,255,255,.7); }
+  @keyframes burstPop{
+    0%{ opacity:0; transform:translate(-50%,-50%) scale(.5); }
+    18%{ opacity:1; transform:translate(-50%,-50%) scale(1.08); }
+    30%{ transform:translate(-50%,-50%) scale(1); }
+    78%{ opacity:1; }
+    100%{ opacity:0; transform:translate(-50%,-58%) scale(1); }
+  }
+  @keyframes burstRing{
+    0%{ opacity:.8; transform:scale(.3); }
+    100%{ opacity:0; transform:scale(1.15); }
+  }
+  .battle-wrap.screen-shake{ animation:screenShake .35s ease; }
+  @keyframes screenShake{
+    0%,100%{ transform:translateX(0); }
+    25%{ transform:translateX(-4px); }
+    50%{ transform:translateX(4px); }
+    75%{ transform:translateX(-3px); }
+  }
+  /* ---------------- Battle mode: compact layout to fit a phone portrait screen ---------------- */
+  html.battle-mode, body.battle-mode{ height:100dvh; overflow:hidden; }
+  body.battle-mode{ display:flex; flex-direction:column; }
+  body.battle-mode #app{ padding:6px 6px 8px; max-width:480px; width:100%; margin:0 auto; height:100%; display:flex; flex-direction:column; min-height:0; }
+  body.battle-mode .battle-wrap{ gap:4px; flex:1; min-height:0; overflow-y:auto; }
+  body.battle-mode .panel{ padding:6px 10px; border-radius:3px 8px 3px 8px; }
+  body.battle-mode .hp-row{ gap:8px; }
+  body.battle-mode .who{ width:64px; font-size:11px; gap:2px; }
+  body.battle-mode .attr-pill{ font-size:9px; padding:1px 6px; }
+  body.battle-mode .hpbar{ height:12px; }
+  body.battle-mode .hpbar .num{ font-size:9px; }
+  body.battle-mode .field-side{ padding:6px 10px; }
+  body.battle-mode .field-side .cap{ font-size:10px; margin-bottom:3px; }
+  body.battle-mode .field-body{ gap:5px; }
+  body.battle-mode .leader-box{ width:46px; min-height:56px; padding:3px; gap:2px; }
+  body.battle-mode .leader-box .lb-tag{ font-size:7px; }
+  body.battle-mode .leader-box .lb-name{ font-size:8px; }
+  body.battle-mode .leader-box .lb-hp{ font-size:7.5px; }
+  body.battle-mode .slots-row{ gap:4px; }
+  body.battle-mode .slots-row + .slots-row{ margin-top:4px !important; }
+  body.battle-mode .slot{ width:calc((100% - 8px)/3); min-height:56px; padding:3px; font-size:9px; }
+  body.battle-mode .slot .sname{ font-size:8.5px; margin-top:1px; }
+  body.battle-mode .slot .satk{ font-size:9.5px; margin-top:0; }
+  body.battle-mode .slot .satk-icon{ font-size:8px; margin-top:0; }
+  body.battle-mode .slot .stack{ font-size:9px; }
+  body.battle-mode .hand-area{ padding:6px 10px; flex-shrink:0; }
+  /* 手札は縦に折り返さず、横スクロールの1列にして高さを固定する */
+  body.battle-mode .hand-cards{ min-height:auto; gap:5px; flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; padding-bottom:2px; -webkit-overflow-scrolling:touch; }
+  body.battle-mode .hcard{ width:64px; min-height:64px; flex:0 0 64px; padding:4px; }
+  body.battle-mode .hcard .tname{ font-size:9px; margin-top:2px; line-height:1.2; }
+  body.battle-mode .hcard .tdesc{ display:none; }
+  body.battle-mode .hcard .tweapon-icon{ font-size:9px; margin-top:3px; }
+  body.battle-mode .hcard .tatk{ font-size:10.5px; margin-top:2px; }
+  body.battle-mode .hcard .tcp{ font-size:8px; padding:1px 4px; top:4px; right:4px; }
+  body.battle-mode .controls-row{ gap:6px; margin-bottom:6px !important; }
+  body.battle-mode .controls-row:last-child{ margin-top:6px !important; }
+  body.battle-mode .cp-pips .pip{ width:10px; height:10px; }
+  body.battle-mode #slotHint{ font-size:10px; margin-top:4px; }
+  body.battle-mode .attack-burst .ab-ring{ width:150px; height:150px; margin:-75px 0 0 -75px; }
+  body.battle-mode .attack-burst .ab-num{ font-size:32px; }
+  body.battle-mode .attack-burst .ab-label{ font-size:12px; }
+  body.battle-mode button{ padding:6px 12px; font-size:12px; }
+  body.battle-mode .online-banner, body.battle-mode .conn-status-banner{ padding:5px 10px; font-size:11px; margin-bottom:6px; }
+</style>
+</head>
+<body>
+<div class="feathers"></div>
+<div id="app">
+
+  <div class="masthead" id="masthead">
+    <div class="title">トワツガイカードアリーナ：Re<small>UNOFFICIAL BATTLE SIMULATOR — FAN RECREATION</small></div>
+    <div class="wing-tag">攻略Wiki再現版 / 非公式</div>
+  </div>
+  <div class="online-banner" id="onlineBanner" style="display:none;"></div>
+
+  <!-- TITLE -->
+  <section id="screen-title" class="screen active">
+    <p>攻略Wikiのルール記述を基に再現した、非公式カードバトルシミュレーターです。</p>
+    <div style="max-width:280px; margin:0 auto 22px;">
+      <input class="code-input" id="usernameInput" placeholder="ニックネームを入力（対人戦で表示されます）" style="text-align:center;" oninput="setUsername(this.value)">
+    </div>
+    <button class="primary" onclick="enterDeckSelect('ai')">AI対戦</button>
+    <button class="ghost" style="margin-left:8px;" onclick="deckSelectPurpose='online'; goTo('online')">オンライン対戦（P2P）</button>
+  </section>
+
+  <!-- DECK SELECT -->
+  <section id="screen-deckselect" class="screen">
+    <h2 style="margin-top:0;">デッキを選択</h2>
+    <p style="color:var(--ink-dim); font-size:13px; margin-top:-6px;">対戦に使うデッキを選んでください。「編集」で中身を作り直してから「選択」で対戦に進めます。</p>
+    <div id="deckSelectList" style="max-width:520px; margin:20px auto 0;"></div>
+    <p><button class="backlink" onclick="goTo('title')">← タイトルへ戻る</button></p>
+  </section>
+
+  <!-- ONLINE LOBBY -->
+  <section id="screen-online" class="screen">
+    <h2 style="margin-top:0;">オンライン対戦（P2P）</h2>
+    <p style="color:var(--ink-dim); font-size:13px; margin-top:-6px;">サーバーを介さず、ブラウザ同士を直接つなぐ方式です。同じネットワーク接続を保った状態で、双方の画面を開いたままにしてください。</p>
+    <div class="lobby-grid">
+      <div class="panel lobby-card">
+        <h3>部屋を作る（ホスト）</h3>
+        <p style="font-size:12px; color:var(--ink-dim);">発行されたコードを、対戦相手に共有してください。コードを指定したい場合は入力してから「部屋を作る」を押してください（空欄なら自動で発行されます。日本語・全角文字も使えます）。</p>
+        <input class="code-input" id="customRoomCodeInput" placeholder="部屋コードを指定（任意・空欄で自動発行）" style="margin-bottom:8px;" maxlength="40">
+        <button class="primary" onclick="createRoom()">部屋を作る</button>
+        <div class="conn-badge" id="hostBadge" style="display:none;"><span class="dot"></span><span id="hostBadgeText"></span></div>
+        <div class="room-code-label" id="roomCodeLabel" style="display:none;">部屋コード（相手に共有してください）</div>
+        <div class="room-code" id="roomCodeDisplay" style="display:none;"></div>
+        <button class="ghost" id="copyRoomCodeBtn" style="display:none; width:100%; margin-top:8px;" onclick="copyRoomCode()">コードをコピー</button>
+        <div class="lobby-status" id="hostStatus"></div>
+      </div>
+      <div class="panel lobby-card">
+        <h3>部屋に入る（ゲスト）</h3>
+        <p style="font-size:12px; color:var(--ink-dim);">相手から共有されたコードを入力してください。</p>
+        <input class="code-input" id="joinCodeInput" placeholder="ルームコードを入力">
+        <button class="primary" onclick="joinRoom()">入室する</button>
+        <div class="conn-badge" id="guestBadge" style="display:none;"><span class="dot"></span><span id="guestBadgeText"></span></div>
+        <div class="lobby-status" id="guestStatus"></div>
+      </div>
+    </div>
+    <p><button class="backlink" onclick="goTo('deckselect')">← デッキ選択へ戻る</button></p>
+  </section>
+
+  <!-- DECK BUILDER (deck edit) -->
+  <section id="screen-build" class="screen">
+    <h2 style="margin-top:0;" id="buildScreenTitle">デッキ編集</h2>
+    <p style="color:var(--ink-dim); font-size:13px; margin-top:-6px;">山札を30〜50枚（同名カードは最大3枚まで）組み込み、その中からリーダーにするスタイルカードを1枚選んでください。</p>
+
+    <div class="deck-toolbar">
+      <div class="dt-count"><span id="deckCount">0</span><small> / 30〜50枚</small></div>
+      <div class="bar" style="flex:1; min-width:80px;"><div class="bar-fill" id="deckBar" style="width:0%"></div></div>
+      <button class="ghost" onclick="autoFillDeck()">おまかせ</button>
+      <button class="ghost" onclick="clearDeck()">全消去</button>
+      <button class="primary" id="startBattleBtn" disabled onclick="saveEditAndReturn()">保存して戻る</button>
+    </div>
+    <div id="deckBreakdown" style="font-size:12px; color:var(--ink); margin-top:6px;"></div>
+
+    <h3 style="font-size:14px; margin:14px 0 6px;">現在のデッキ <span style="font-weight:400; color:var(--ink-dim); font-size:11px;">（スタイルカードの★をタップしてリーダーを選べます）</span></h3>
+    <div class="deck-grid" id="deckGrid"></div>
+
+    <h3 style="font-size:14px; margin:18px 0 6px;">カードを追加</h3>
+    <input class="code-input" id="poolSearchInput" placeholder="カード名・トリ・スタイル系統で検索…" oninput="setPoolSearch(this.value)" style="margin-bottom:8px;">
+    <div class="filters" id="filterBar"></div>
+    <div class="pool-grid" id="poolGrid"></div>
+
+    <p><button class="backlink" onclick="goTo('deckselect')">← 保存せずにデッキ選択へ戻る</button></p>
+  </section>
+
+  <!-- BATTLE -->
+  <section id="screen-battle" class="screen">
+    <div class="battle-wrap">
+      <div class="conn-status-banner" id="connStatusBanner"></div>
+
+      <div class="panel">
+        <div class="hp-row" id="enemyHpRow">
+          <div class="who"><span id="enemyWhoLabel">相手</span><span class="attr-pill attrnow" id="enemyAttrTag">属性: -</span></div>
+          <div class="hpbar" id="enemyHpBarWrap"><div class="hpbar-fill enemy" id="enemyHpBar" style="width:100%"></div><div class="num" id="enemyHpNum">-</div></div>
+        </div>
+      </div>
+
+      <div class="panel field-side" id="enemyFieldPanel">
+        <div class="cap"><span>相手フィールド</span><span>合計ATK: <b id="enemyAtkTotal" style="color:var(--accent)">0</b></span></div>
+        <div class="field-body">
+          <div class="field-slots-col">
+            <div class="slots-row" id="enemyStyleSlots"></div>
+            <div class="slots-row" style="margin-top:8px;" id="enemyWeaponSlots"></div>
+          </div>
+          <div class="leader-box" id="enemyLeaderBox"></div>
+        </div>
+      </div>
+
+      <div class="panel field-side" id="myFieldPanel">
+        <div class="cap"><span>自分フィールド</span><span>合計ATK: <b id="myAtkTotal" style="color:var(--accent)">0</b></span></div>
+        <div class="field-body">
+          <div class="leader-box" id="myLeaderBox"></div>
+          <div class="field-slots-col">
+            <div class="slots-row" id="myWeaponSlots"></div>
+            <div class="slots-row" style="margin-top:8px;" id="myStyleSlots"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel hand-area">
+        <div class="controls-row" style="margin-bottom:10px;">
+          <div style="font-size:12px; color:var(--ink-dim);">手札(今ターン最大<b id="playsLeft" style="color:var(--accent)">3</b>枚まで場に出せます)</div>
+          <div class="cp-pips" id="cpPips"></div>
+        </div>
+        <div class="hand-cards" id="handCards"></div>
+        <div id="slotHint" style="display:none; font-size:12px; color:var(--accent); margin-top:8px;">↑ 自分のフィールドの枠をクリックして配置先を選んでください（もう一度カードをクリックで選択解除）</div>
+        <div class="controls-row" style="margin-top:12px;">
+          <span style="font-size:12px; color:var(--ink-dim);" id="turnLabel">ターン 1 / あなたの番</span>
+          <button class="primary" id="endTurnBtn" onclick="requestEndTurn()">ターン終了（攻撃）</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="hp-row" id="myHpRow">
+          <div class="who"><span id="myWhoLabel">自分</span><span class="attr-pill attrnow" id="myAttrTag">属性: -</span></div>
+          <div class="hpbar" id="myHpBarWrap"><div class="hpbar-fill me" id="myHpBar" style="width:100%"></div><div class="num" id="myHpNum">-</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<div class="result-overlay" id="resultOverlay">
+  <div class="big" id="resultText">勝利！</div>
+  <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
+    <button class="primary" onclick="rematchBattle()">もう一度対戦する</button>
+    <button class="primary" onclick="goTo('deckselect')">デッキを編集する</button>
+    <button class="primary" onclick="quitToTitle()">ゲームを終わる</button>
+  </div>
+</div>
+
+<div class="card-detail-overlay" id="cardDetailOverlay" onclick="hideCardDetail()">
+  <div class="card-detail-sheet" id="cardDetailSheet" onclick="event.stopPropagation()">
+    <div class="cd-head">
+      <span class="attr-pill" id="cdAttr">属性</span>
+      <span class="type-tag" id="cdType">タイプ</span>
+    </div>
+    <div class="cd-name" id="cdName">カード名</div>
+    <div class="cd-stats" id="cdStats"></div>
+    <div class="cd-desc" id="cdDesc"></div>
+    <button class="ghost" style="width:100%; margin-top:12px;" onclick="hideCardDetail()">閉じる</button>
+  </div>
+</div>
+
+<div class="card-detail-overlay" id="shareModalOverlay" onclick="hideShareModal()">
+  <div class="card-detail-sheet" onclick="event.stopPropagation()">
+    <div class="cd-name" id="shareModalTitle">デッキのコード</div>
+    <p style="font-size:12px; color:var(--ink-dim); line-height:1.6; margin:6px 0 10px;" id="shareModalDesc"></p>
+    <textarea id="shareModalTextarea" rows="4" style="width:100%; resize:vertical; background:var(--panel); color:var(--ink); border:1px solid #000000; border-radius:4px 10px 4px 10px; padding:8px; font-size:12px; font-family:monospace;"></textarea>
+    <p style="font-size:11px; color:var(--danger); min-height:14px; margin:6px 0 0;" id="shareModalError"></p>
+    <button class="primary" id="shareModalCopyBtn" style="width:100%; margin-top:10px;">コードをコピー</button>
+    <button class="primary" id="shareModalImportBtn" style="width:100%; margin-top:10px;">読み込む</button>
+    <button class="ghost" style="width:100%; margin-top:8px;" onclick="hideShareModal()">閉じる</button>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   CARD DATA
+   ---------------------------------------------------------------------
+   攻略Wiki（towatsugai.wikiru.jp）のカード一覧テーブルは画像が不鮮明で
+   全件の正確な読み取りができなかったため、確認できたルール・スキル
+   パターン（属性ボーナス、スタイル/武器のATK上昇、召喚柱スキルの傾向等）
+   を基にしたサンプルカードで構成しています。
+   実データに差し替える場合は、この CARD_POOL 配列を同じ形式で書き換えてください。
+   なお、リーダーは固定配列ではなく「デッキ内のスタイルカードから1枚選ぶ」方式です
+   （buildLeaderFromCard/leaderById 参照）。
+===================================================================== */
+const ATTRS = ['fire','water','wind','volt','light','dark'];
+const ATTR_LABEL = {fire:'火',water:'水',wind:'風',volt:'雷',light:'光',dark:'闇'};
+const WEAPON_TYPES = ['sword','bow','staff','hammer','spear','gun'];
+const WEAPON_LABEL = {sword:'剣',bow:'弓',staff:'杖',hammer:'槌',spear:'槍',gun:'銃'};
+const WEAPON_ICON = {sword:'⚔️',bow:'🏹',staff:'🪄',hammer:'🔨',spear:'🔱',gun:'🔫'};
+// 有利属性の循環（wikiの「相手に有利な属性で合計ATK+50%」の記述を再現）
+// 属性相性：火・風・雷・水は「水→火→風→雷→水」の一方向チェーン（先制側が+50%ダメージ）。
+// 光と闇は互いに有利（どちらから攻撃してもお互いに+50%ダメージ）。
+const ATTR_ADV = {fire:'wind', wind:'volt', volt:'water', water:'fire', light:'dark', dark:'light'};
+
+let uid = 0;
+
+/* ---------------------------------------------------------------------
+   実データ（ユーザー提供の「カードアリーナ_スタイル.xlsx」）を反映した
+   スタイルカード125種。列: スタイル名／トリ／属性／武器種／スタイルスキル／備考。
+   スキル文言から効果種別(effectKind)を分類し、プレイ時の処理（playCard内）
+   および常時ボーナス計算（calcFieldAtk内）に対応させている。
+   備考が「未実装」の行は、本家ゲーム内でも未実装のスタイル群（そのまま
+   「デッキから1枚引く」のシンプル効果として実装、UI上に注記を表示）。
+--------------------------------------------------------------------- */
+const STYLE_CARDS_DATA = [{"style":"仮想戦ライトフォーム","bird":"エナガ","attr":"water","weaponType":"staff","skill":"デッキから2枚引く。","note":null},{"style":"仮想戦ライトフォーム","bird":"カモメ","attr":"volt","weaponType":"hammer","skill":"デッキから2枚引く。","note":null},{"style":"仮想戦ライトフォーム","bird":"カラス","attr":"volt","weaponType":"bow","skill":"デッキから2枚引く。","note":null},{"style":"仮想戦ライトフォーム","bird":"スズメ","attr":"wind","weaponType":"hammer","skill":"デッキから2枚引く。","note":null},{"style":"仮想戦ライトフォーム","bird":"タカ","attr":"water","weaponType":"gun","skill":"デッキから2枚引く。","note":null},{"style":"仮想戦ライトフォーム","bird":"ツバメ","attr":"fire","weaponType":"bow","skill":"デッキから2枚引く。","note":null},{"style":"仮想戦ライトフォーム","bird":"ツル","attr":"volt","weaponType":"hammer","skill":"デッキから2枚引く。","note":null},{"style":"仮想戦ライトフォーム","bird":"ハクチョウ","attr":"fire","weaponType":"spear","skill":"デッキから2枚引く。","note":null},{"style":"仮想戦ライトフォーム","bird":"ハチドリ","attr":"water","weaponType":"sword","skill":"デッキから2枚引く。","note":null},{"style":"仮想戦ライトフォーム","bird":"フクロウ","attr":"light","weaponType":"spear","skill":"デッキから2枚引く。","note":null},{"style":"仮想戦ライトフォーム","bird":"フラミンゴ","attr":"dark","weaponType":"gun","skill":"デッキから2枚引く。","note":null},{"style":"仮想戦ライトフォーム","bird":"モズ","attr":"wind","weaponType":"gun","skill":"デッキから2枚引く。","note":null},{"style":"花鳥・対魔獣スタンダード","bird":"エナガ","attr":"fire","weaponType":"bow","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"花鳥・対魔獣スタンダード","bird":"カラス","attr":"volt","weaponType":"gun","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"花鳥・対魔獣スタンダード","bird":"ハクチョウ","attr":"dark","weaponType":"spear","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"花鳥・対魔獣スタンダード","bird":"ハチドリ","attr":"light","weaponType":"spear","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"花鳥・対魔獣スタンダード","bird":"フラミンゴ","attr":"dark","weaponType":"sword","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"劇場型プロトリサーチャー","bird":"フクロウ","attr":"wind","weaponType":"bow","skill":"デッキか捨て札から、スタイルカードを1枚引く。","note":null},{"style":"劇場型プロトリサーチャー","bird":"フラミンゴ","attr":"fire","weaponType":"hammer","skill":"デッキか捨て札から、スタイルカードを1枚引く。","note":null},{"style":"祭儀型セントホリデー","bird":"カラス","attr":"dark","weaponType":"staff","skill":"HPを300回復する。場に[祭儀型セントホリデー]がある場合、次のターンドロー+2。","note":null},{"style":"祭儀型セントホリデー","bird":"ツバメ","attr":"light","weaponType":"gun","skill":"HPを300回復する。場に[祭儀型セントホリデー]がある場合、次のターンドロー+2。","note":null},{"style":"祭儀型セントホリデー","bird":"ハクチョウ","attr":"light","weaponType":"hammer","skill":"HPを300回復する。場に[祭儀型セントホリデー]がある場合、次のターンドロー+2。","note":null},{"style":"祭儀型セントホリデー","bird":"モズ","attr":"dark","weaponType":"sword","skill":"HPを300回復する。場に[祭儀型セントホリデー]がある場合、次のターンドロー+2。","note":null},{"style":"祭儀型トリックナイト","bird":"エナガ","attr":"water","weaponType":"gun","skill":"デッキから1枚引く。場に[祭儀型トリックナイト]がある場合、CP1回復。 次のターンCP+1の効果は全カード共通で1ターンに1度しか発動しない。","note":null},{"style":"祭儀型トリックナイト","bird":"スズメ","attr":"fire","weaponType":"staff","skill":"デッキから1枚引く。場に[祭儀型トリックナイト]がある場合、CP1回復。 次のターンCP+1の効果は全カード共通で1ターンに1度しか発動しない。","note":null},{"style":"祭儀型トリックナイト","bird":"ツル","attr":"volt","weaponType":"bow","skill":"デッキから1枚引く。場に[祭儀型トリックナイト]がある場合、CP1回復。 次のターンCP+1の効果は全カード共通で1ターンに1度しか発動しない。","note":null},{"style":"祭儀型トリックナイト","bird":"ハチドリ","attr":"dark","weaponType":"gun","skill":"デッキから1枚引く。場に[祭儀型トリックナイト]がある場合、CP1回復。 次のターンCP+1の効果は全カード共通で1ターンに1度しか発動しない。","note":null},{"style":"浄化型カンナギ","bird":"エナガ","attr":"light","weaponType":"bow","skill":"デッキか捨て札から、このカードと同じ属性のカードを1枚引く。","note":null},{"style":"浄化型カンナギ","bird":"カモメ","attr":"fire","weaponType":"bow","skill":"デッキか捨て札から、このカードと同じ属性のカードを1枚引く。","note":null},{"style":"浄化型カンナギ","bird":"カラス","attr":"water","weaponType":"spear","skill":"デッキか捨て札から、このカードと同じ属性のカードを1枚引く。","note":null},{"style":"浄化型カンナギ","bird":"スズメ","attr":"dark","weaponType":"staff","skill":"デッキか捨て札から、このカードと同じ属性のカードを1枚引く。","note":null},{"style":"浄化型カンナギ","bird":"タカ","attr":"light","weaponType":"spear","skill":"デッキか捨て札から、このカードと同じ属性のカードを1枚引く。","note":null},{"style":"浄化型カンナギ","bird":"ツバメ","attr":"volt","weaponType":"gun","skill":"デッキか捨て札から、このカードと同じ属性のカードを1枚引く。","note":null},{"style":"浄化型カンナギ","bird":"ツル","attr":"dark","weaponType":"gun","skill":"デッキか捨て札から、このカードと同じ属性のカードを1枚引く。","note":null},{"style":"浄化型カンナギ","bird":"ハクチョウ","attr":"wind","weaponType":"bow","skill":"デッキか捨て札から、このカードと同じ属性のカードを1枚引く。","note":null},{"style":"浄化型カンナギ","bird":"ハチドリ","attr":"light","weaponType":"bow","skill":"デッキか捨て札から、このカードと同じ属性のカードを1枚引く。","note":null},{"style":"浄化型プリエステス","bird":"カラス","attr":"wind","weaponType":"hammer","skill":"HPを+600回復する。","note":null},{"style":"浄化型プリエステス","bird":"ツバメ","attr":"light","weaponType":"hammer","skill":"HPを+600回復する。","note":null},{"style":"浄化型プリエステス","bird":"ツル","attr":"fire","weaponType":"bow","skill":"HPを+600回復する。","note":null},{"style":"浄化型プリエステス","bird":"ハクチョウ","attr":"water","weaponType":"hammer","skill":"HPを+600回復する。","note":null},{"style":"浄化型プリエステス","bird":"ハチドリ","attr":"dark","weaponType":"spear","skill":"HPを+600回復する。","note":null},{"style":"浄化型プリエステス","bird":"フクロウ","attr":"fire","weaponType":"gun","skill":"HPを+600回復する。","note":null},{"style":"浄化型プリエステス","bird":"フラミンゴ","attr":"water","weaponType":"staff","skill":"HPを+600回復する。","note":null},{"style":"浄化型プリエステス","bird":"モズ","attr":"light","weaponType":"bow","skill":"HPを+600回復する。","note":null},{"style":"真夏型スウィムドレス","bird":"カラス","attr":"wind","weaponType":"spear","skill":"HPを300回復する。場に[真夏型スウィムドレス]がある場合、次のターンCP+1。 次のターンCP+1の効果は全カード共通で1ターンに1度しか発動しない。","note":null},{"style":"真夏型スウィムドレス","bird":"ハクチョウ","attr":"wind","weaponType":"staff","skill":"HPを300回復する。場に[真夏型スウィムドレス]がある場合、次のターンCP+1。 次のターンCP+1の効果は全カード共通で1ターンに1度しか発動しない。","note":null},{"style":"真夏型スウィムドレス","bird":"フクロウ","attr":"water","weaponType":"hammer","skill":"HPを300回復する。場に[真夏型スウィムドレス]がある場合、次のターンCP+1。 次のターンCP+1の効果は全カード共通で1ターンに1度しか発動しない。","note":null},{"style":"真夏型スウィムドレス","bird":"フラミンゴ","attr":"water","weaponType":"bow","skill":"HPを300回復する。場に[真夏型スウィムドレス]がある場合、次のターンCP+1。 次のターンCP+1の効果は全カード共通で1ターンに1度しか発動しない。","note":null},{"style":"対魔獣スタンダード","bird":"エナガ","attr":"wind","weaponType":"sword","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔獣スタンダード","bird":"カモメ","attr":"water","weaponType":"bow","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔獣スタンダード","bird":"カラス","attr":"fire","weaponType":"sword","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔獣スタンダード","bird":"スズメ","attr":"water","weaponType":"spear","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔獣スタンダード","bird":"タカ","attr":"volt","weaponType":"sword","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔獣スタンダード","bird":"ツバメ","attr":"wind","weaponType":"spear","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔獣スタンダード","bird":"ツル","attr":"water","weaponType":"staff","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔獣スタンダード","bird":"ハクチョウ","attr":"volt","weaponType":"gun","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔獣スタンダード","bird":"ハチドリ","attr":"volt","weaponType":"hammer","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔獣スタンダード","bird":"フクロウ","attr":"dark","weaponType":"bow","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔獣スタンダード","bird":"フラミンゴ","attr":"light","weaponType":"hammer","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔獣スタンダード","bird":"モズ","attr":"fire","weaponType":"sword","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔女ダストストーム","bird":"エナガ","attr":"volt","weaponType":"hammer","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔女ダストストーム","bird":"カラス","attr":"dark","weaponType":"bow","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔女ダストストーム","bird":"スズメ","attr":"volt","weaponType":"bow","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔女ダストストーム","bird":"ツバメ","attr":"dark","weaponType":"staff","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔女ダストストーム","bird":"ツル","attr":"wind","weaponType":"sword","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔女ダストストーム","bird":"ハクチョウ","attr":"dark","weaponType":"sword","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔女ダストストーム","bird":"ハチドリ","attr":"wind","weaponType":"staff","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔女ダストストーム","bird":"フクロウ","attr":"fire","weaponType":"spear","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔女ダストストーム","bird":"フラミンゴ","attr":"light","weaponType":"gun","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"対魔女ダストストーム","bird":"モズ","attr":"light","weaponType":"hammer","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"調律型スチームアームズ","bird":"カラス","attr":"dark","weaponType":"sword","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"調律型スチームアームズ","bird":"ツル","attr":"water","weaponType":"gun","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"調律型スチームアームズ","bird":"ハクチョウ","attr":"light","weaponType":"gun","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"調律型スチームアームズ","bird":"ハチドリ","attr":"water","weaponType":"bow","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"調律型スチームアームズ","bird":"フクロウ","attr":"volt","weaponType":"staff","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"調律型スチームアームズ","bird":"フラミンゴ","attr":"volt","weaponType":"sword","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"天文型スターラヴァーズ","bird":"エナガ","attr":"wind","weaponType":"staff","skill":"デッキから2枚引く。","note":null},{"style":"天文型スターラヴァーズ","bird":"スズメ","attr":"wind","weaponType":"spear","skill":"デッキから2枚引く。","note":null},{"style":"天文型スターラヴァーズ","bird":"ツル","attr":"dark","weaponType":"staff","skill":"デッキから2枚引く。","note":null},{"style":"天文型スターラヴァーズ","bird":"ハチドリ","attr":"fire","weaponType":"hammer","skill":"デッキから2枚引く。","note":null},{"style":"納涼型ツキミユカタ","bird":"ツバメ","attr":"fire","weaponType":"spear","skill":"HPを300回復する。場に[納涼型ツキミユカタ]がある場合、次のターンCP+1。 次のターンCP+1の効果は全カード共通で1ターンに1度しか発動しない","note":null},{"style":"納涼型ツキミユカタ","bird":"ツル","attr":"fire","weaponType":"hammer","skill":"HPを300回復する。場に[納涼型ツキミユカタ]がある場合、次のターンCP+1。 次のターンCP+1の効果は全カード共通で1ターンに1度しか発動しない","note":null},{"style":"納涼型ツキミユカタ","bird":"ハチドリ","attr":"fire","weaponType":"sword","skill":"HPを300回復する。場に[納涼型ツキミユカタ]がある場合、次のターンCP+1。 次のターンCP+1の効果は全カード共通で1ターンに1度しか発動しない","note":null},{"style":"納涼型ツキミユカタ","bird":"モズ","attr":"dark","weaponType":"staff","skill":"HPを300回復する。場に[納涼型ツキミユカタ]がある場合、次のターンCP+1。 次のターンCP+1の効果は全カード共通で1ターンに1度しか発動しない","note":null},{"style":"風月・対魔獣スタンダード","bird":"スズメ","attr":"volt","weaponType":"gun","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"風月・対魔獣スタンダード","bird":"ツバメ","attr":"water","weaponType":"hammer","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"風月・対魔獣スタンダード","bird":"ツル","attr":"wind","weaponType":"spear","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"風月・対魔獣スタンダード","bird":"フクロウ","attr":"volt","weaponType":"sword","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"風月・対魔獣スタンダード","bird":"モズ","attr":"light","weaponType":"gun","skill":"このカードが場にある限り、得意武器種の武器カードのATKを+20する。","note":null},{"style":"暴虐型アークエンジェル","bird":"フラミンゴ","attr":"light","weaponType":"spear","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"暴虐型アビス","bird":"ハクチョウ","attr":"water","weaponType":"bow","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"暴虐型インフェルノ","bird":"カラス","attr":"fire","weaponType":"gun","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"暴虐型インフェルノ","bird":"ツル","attr":"fire","weaponType":"gun","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"暴虐型カタストロフィ","bird":"フクロウ","attr":"dark","weaponType":"sword","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"暴虐型ジャッジメント","bird":"エナガ","attr":"volt","weaponType":"sword","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"暴虐型ディザスター","bird":"スズメ","attr":"wind","weaponType":"sword","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"殲滅型アンデッド","bird":"エナガ","attr":"dark","weaponType":"spear","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"殲滅型アンデッド","bird":"スズメ","attr":"light","weaponType":"gun","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"殲滅型アンデッド","bird":"ツバメ","attr":"wind","weaponType":"bow","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"殲滅型アンデッド","bird":"ツル","attr":"light","weaponType":"spear","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"殲滅型アンデッド","bird":"ハチドリ","attr":"volt","weaponType":"gun","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"殲滅型アンデッド","bird":"モズ","attr":"volt","weaponType":"spear","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"殲滅型ウィッチ","bird":"エナガ","attr":"fire","weaponType":"gun","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"殲滅型ウィッチ","bird":"カモメ","attr":"wind","weaponType":"gun","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"殲滅型ウィッチ","bird":"カラス","attr":"light","weaponType":"staff","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"殲滅型ウィッチ","bird":"スズメ","attr":"fire","weaponType":"sword","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"殲滅型ウィッチ","bird":"ツバメ","attr":"water","weaponType":"sword","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"殲滅型ウィッチ","bird":"ハクチョウ","attr":"dark","weaponType":"sword","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"殲滅型ウィッチ","bird":"フクロウ","attr":"water","weaponType":"sword","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"殲滅型ウィッチ","bird":"フラミンゴ","attr":"wind","weaponType":"spear","skill":"このカードが場にある限り、このカードと同じ属性のカードのATKを+10する。","note":null},{"style":"童話型イヴルウルフ","bird":"カラス","attr":"light","weaponType":"hammer","skill":"デッキから1枚引く。","note":"未実装"},{"style":"童話型イヴルスネイク","bird":"ハクチョウ","attr":"fire","weaponType":"gun","skill":"デッキから1枚引く。","note":"未実装"},{"style":"童話型クリムゾンフード","bird":"エナガ","attr":"water","weaponType":"spear","skill":"デッキから1枚引く。","note":"未実装"},{"style":"童話型クラウンローブ","bird":"スズメ","attr":"wind","weaponType":"staff","skill":"デッキから1枚引く。","note":"未実装"},{"style":"祝祭型エターナルドレス","bird":"カラス","attr":"water","weaponType":"sword","skill":"デッキから1枚引く。","note":"未実装"},{"style":"祝祭型エターナルドレス","bird":"ハクチョウ","attr":"fire","weaponType":"bow","skill":"デッキから1枚引く。","note":"未実装"},{"style":"祭儀型ショコラモード","bird":"エナガ","attr":"light","weaponType":"hammer","skill":"デッキから1枚引く。","note":"未実装"},{"style":"祭儀型ショコラモード","bird":"スズメ","attr":"light","weaponType":"bow","skill":"デッキから1枚引く。","note":"未実装"},{"style":"風月・仮想戦ライトフォーム","bird":"ツバメ","attr":"volt","weaponType":"sword","skill":"デッキから1枚引く。","note":"未実装"},{"style":"風月・仮想戦ライトフォーム","bird":"モズ","attr":"fire","weaponType":"bow","skill":"デッキから1枚引く。","note":"未実装"},{"style":"新春型コトブキハレギ","bird":"フラミンゴ","attr":"volt","weaponType":"staff","skill":"デッキから1枚引く。","note":"未実装"},{"style":"新春型コトブキハレギ","bird":"フクロウ","attr":"light","weaponType":"bow","skill":"デッキから1枚引く。","note":"未実装"},{"style":"花鳥・浄化型プリエステス","bird":"カラス","attr":"fire","weaponType":"spear","skill":"デッキから1枚引く。","note":"未実装"},{"style":"花鳥・浄化型プリエステス","bird":"ハクチョウ","attr":"volt","weaponType":"staff","skill":"デッキから1枚引く。","note":"未実装"},{"style":"花鳥・調律型スチームアームズ","bird":"フクロウ","attr":"water","weaponType":"staff","skill":"デッキから1枚引く。","note":"未実装"}];
+
+function classifyStyleSkill(skill){
+  if(skill.includes('デッキから2枚引く')) return {kind:'draw2'};
+  if(skill.includes('得意武器種の武器カードのATKを+20')) return {kind:'weaponTypeBoost', amount:20};
+  if(skill.includes('デッキか捨て札から、スタイルカードを1枚引く')) return {kind:'drawStyleFromAny'};
+  if(skill.includes('HPを300回復') && skill.includes('ドロー+2')) return {kind:'heal300CondDraw2', heal:300};
+  if(skill.includes('デッキから1枚引く') && skill.includes('CP1回復')) return {kind:'drawCondCp1'};
+  if(skill.includes('デッキか捨て札から、このカードと同じ属性')) return {kind:'drawSameAttrFromAny'};
+  if(skill.includes('HPを+600回復') || skill.includes('HPを600回復')) return {kind:'heal', heal:600};
+  if(skill.includes('HPを300回復') && skill.includes('CP+1')) return {kind:'heal300CondCp1', heal:300};
+  if(skill.includes('このカードと同じ属性のカードのATKを+10')) return {kind:'attrBoost', amount:10};
+  if(skill.includes('デッキから1枚引く')) return {kind:'drawOnly'};
+  return {kind:'none'};
+}
+
+const SUMMON_CARDS_DATA = [{"name":"炎型ホロウ","attr":"fire","skillText":"合計ATKに+200する。次の相手のターン、相手はCP-1。","effect":{"kind":"atk_and_enemy_cp_down","atk":200,"cpDown":1}},{"name":"プティマッシュ","attr":"water","skillText":"合計ATKに+200する。次の相手のターン、相手はCP-1。","effect":{"kind":"atk_and_enemy_cp_down","atk":200,"cpDown":1}},{"name":"オーブピクシー","attr":"wind","skillText":"合計ATKに+200する。次の相手のターン、相手はCP-1。","effect":{"kind":"atk_and_enemy_cp_down","atk":200,"cpDown":1}},{"name":"プロトストラクト","attr":"light","skillText":"合計ATKに+200する。次の相手のターン、相手はCP-1。","effect":{"kind":"atk_and_enemy_cp_down","atk":200,"cpDown":1}},{"name":"リトルラビット","attr":"dark","skillText":"合計ATKに+200する。次の相手のターン、相手はCP-1。","effect":{"kind":"atk_and_enemy_cp_down","atk":200,"cpDown":1}},{"name":"バーントルネード","attr":"fire","skillText":"合計ATKに+200する。次の相手のターン、相手はCPコスト＋1。","effect":{"kind":"atk_and_enemy_cp_down","atk":200,"cpDown":1}},{"name":"ガルム","attr":"water","skillText":"合計ATKに+200する。次の相手のターン、相手はCPコスト＋1。","effect":{"kind":"atk_and_enemy_cp_down","atk":200,"cpDown":1}},{"name":"アクアスピリットベア","attr":"water","skillText":"合計ATKに+200する。次の相手のターン、相手はCPコスト＋1。","effect":{"kind":"atk_and_enemy_cp_down","atk":200,"cpDown":1}},{"name":"白虎","attr":"volt","skillText":"合計ATKに+200する。次の相手のターン、相手はCPコスト＋1。","effect":{"kind":"atk_and_enemy_cp_down","atk":200,"cpDown":1}},{"name":"スピリットベア","attr":"wind","skillText":"合計ATKに+200する。次の相手のターン、相手はCPコスト＋1。","effect":{"kind":"atk_and_enemy_cp_down","atk":200,"cpDown":1}},{"name":"ケルピー","attr":"water","skillText":"合計ATKに+500する。ランダムな相手の武器枠を次の自分のターン開始時まで無効化する。","effect":{"kind":"atk_and_disable_weapon","atk":500}},{"name":"ミノタウルス","attr":"volt","skillText":"合計ATKに+500する。ランダムな相手の武器枠を次の自分のターン開始時まで無効化する。","effect":{"kind":"atk_and_disable_weapon","atk":500}},{"name":"スリーピングムーン","attr":"fire","skillText":"合計ATKに+400する。ランダムな相手のスタイル枠を次の自分のターン開始時まで無効化する。","effect":{"kind":"atk_and_disable_style","atk":400}},{"name":"セイレーン","attr":"water","skillText":"合計ATKに+400する。ランダムな相手のスタイル枠を次の自分のターン開始時まで無効化する。","effect":{"kind":"atk_and_disable_style","atk":400}},{"name":"ヒッポグリフ","attr":"wind","skillText":"合計ATKに+400する。ランダムな相手のスタイル枠を次の自分のターン開始時まで無効化する。","effect":{"kind":"atk_and_disable_style","atk":400}},{"name":"フレアワイバーン","attr":"fire","skillText":"合計ATKに+400する。このターン中、自分の属性を火属性に変える。","effect":{"kind":"atk_and_self_attr_now","atk":400,"targetAttr":"fire"}},{"name":"アクアワイバーン","attr":"water","skillText":"合計ATKに+400する。このターン中、自分の属性を水属性に変える。","effect":{"kind":"atk_and_self_attr_now","atk":400,"targetAttr":"water"}},{"name":"雷馬","attr":"volt","skillText":"合計ATKに+400する。このターン中、自分の属性を雷属性に変える。","effect":{"kind":"atk_and_self_attr_now","atk":400,"targetAttr":"volt"}},{"name":"ワイバーン","attr":"wind","skillText":"合計ATKに+400する。このターン中、自分の属性を風属性に変える。","effect":{"kind":"atk_and_self_attr_now","atk":400,"targetAttr":"wind"}},{"name":"光馬","attr":"light","skillText":"合計ATKに+400する。このターン中、自分の属性を光属性に変える。","effect":{"kind":"atk_and_self_attr_now","atk":400,"targetAttr":"light"}},{"name":"ダークワイバーン","attr":"dark","skillText":"合計ATKに+400する。このターン中、自分の属性を闇属性に変える。","effect":{"kind":"atk_and_self_attr_now","atk":400,"targetAttr":"dark"}},{"name":"フレアフェンリル","attr":"fire","skillText":"合計ATKに+300する。次の自分のターン開始時まで、自分の属性を火属性に変える。","effect":{"kind":"atk_and_self_attr_persist","atk":300,"targetAttr":"fire"}},{"name":"アクアフェンリル","attr":"water","skillText":"合計ATKに+300する。次の自分のターン開始時まで、自分の属性を水属性に変える。","effect":{"kind":"atk_and_self_attr_persist","atk":300,"targetAttr":"water"}},{"name":"鵺","attr":"volt","skillText":"合計ATKに+300する。次の自分のターン開始時まで、自分の属性を雷属性に変える。","effect":{"kind":"atk_and_self_attr_persist","atk":300,"targetAttr":"volt"}},{"name":"フェンリル","attr":"wind","skillText":"合計ATKに+300する。次の自分のターン開始時まで、自分の属性を風属性に変える。","effect":{"kind":"atk_and_self_attr_persist","atk":300,"targetAttr":"wind"}},{"name":"ホーリーガーディアン","attr":"light","skillText":"合計ATKに+300する。次の自分のターン開始時まで、自分の属性を光属性に変える。","effect":{"kind":"atk_and_self_attr_persist","atk":300,"targetAttr":"light"}},{"name":"自律型自動人形十六号","attr":"dark","skillText":"合計ATKに+300する。次の自分のターン開始時まで、自分の属性を闇属性に変える。","effect":{"kind":"atk_and_self_attr_persist","atk":300,"targetAttr":"dark"}},{"name":"フレアイピリア","attr":"fire","skillText":"このターン中、相手の属性を火属性に変える。","effect":{"kind":"enemy_attr_now","atk":0,"targetAttr":"fire"}},{"name":"ホーンインセクト","attr":"water","skillText":"このターン中、相手の属性を水属性に変える。","effect":{"kind":"enemy_attr_now","atk":0,"targetAttr":"water"}},{"name":"ノーブルストーン","attr":"volt","skillText":"このターン中、相手の属性を雷属性に変える。","effect":{"kind":"enemy_attr_now","atk":0,"targetAttr":"volt"}},{"name":"ウィンドザラタン","attr":"wind","skillText":"このターン中、相手の属性を風属性に変える。","effect":{"kind":"enemy_attr_now","atk":0,"targetAttr":"wind"}},{"name":"イピリア","attr":"light","skillText":"このターン中、相手の属性を光属性に変える。","effect":{"kind":"enemy_attr_now","atk":0,"targetAttr":"light"}},{"name":"ダークネペンテス","attr":"dark","skillText":"このターン中、相手の属性を闇属性に変える。","effect":{"kind":"enemy_attr_now","atk":0,"targetAttr":"dark"}},{"name":"サラマンダー","attr":"fire","skillText":"次の自分のターン開始時まで、相手の属性を火属性に変える。 （※召喚柱の発動による上書きのみ変更可能）","effect":{"kind":"enemy_attr_persist","atk":0,"targetAttr":"fire"}},{"name":"アクアリザード","attr":"water","skillText":"次の自分のターン開始時まで、相手の属性を水属性に変える。 （※召喚柱の発動による上書きのみ変更可能）","effect":{"kind":"enemy_attr_persist","atk":0,"targetAttr":"water"}},{"name":"雷神","attr":"volt","skillText":"次の自分のターン開始時まで、相手の属性を雷属性に変える。 （※召喚柱の発動による上書きのみ変更可能）","effect":{"kind":"enemy_attr_persist","atk":0,"targetAttr":"volt"}},{"name":"風神","attr":"wind","skillText":"次の自分のターン開始時まで、相手の属性を風属性に変える。 （※召喚柱の発動による上書きのみ変更可能）","effect":{"kind":"enemy_attr_persist","atk":0,"targetAttr":"wind"}},{"name":"ホーリーストーン","attr":"light","skillText":"次の自分のターン開始時まで、相手の属性を光属性に変える。 （※召喚柱の発動による上書きのみ変更可能）","effect":{"kind":"enemy_attr_persist","atk":0,"targetAttr":"light"}},{"name":"紫電雷神","attr":"dark","skillText":"次の自分のターン開始時まで、相手の属性を闇属性に変える。 （※召喚柱の発動による上書きのみ変更可能）","effect":{"kind":"enemy_attr_persist","atk":0,"targetAttr":"dark"}}];
+const WEAPON_CARDS_DATA = [{"name":"ビギナーソード","weaponType":"sword","attr":"water","baseAtk":544},{"name":"鋼鉄の剣","weaponType":"sword","attr":"fire","baseAtk":670},{"name":"1stソード","weaponType":"sword","attr":"wind","baseAtk":670},{"name":"黒の剣","weaponType":"sword","attr":"water","baseAtk":670},{"name":"シャープソード","weaponType":"sword","attr":"dark","baseAtk":670},{"name":"グレイトソード","weaponType":"sword","attr":"volt","baseAtk":803},{"name":"黒豹の剣","weaponType":"sword","attr":"light","baseAtk":803},{"name":"カラスの剣","weaponType":"sword","attr":"fire","baseAtk":803},{"name":"エナガの剣","weaponType":"sword","attr":"wind","baseAtk":803},{"name":"モズの剣","weaponType":"sword","attr":"fire","baseAtk":808},{"name":"タカの剣","weaponType":"sword","attr":"volt","baseAtk":905},{"name":"メテオソード","weaponType":"sword","attr":"fire","baseAtk":929},{"name":"ネビュラソード","weaponType":"sword","attr":"wind","baseAtk":964},{"name":"風鳥の仮想戦剣","weaponType":"sword","attr":"water","baseAtk":911},{"name":"聖鳥のウィッチソード","weaponType":"sword","attr":"dark","baseAtk":856},{"name":"縁鳥のウィッチソード","weaponType":"sword","attr":"fire","baseAtk":854},{"name":"仮想戦ソード黎","weaponType":"sword","attr":"wind","baseAtk":970},{"name":"賢鳥のウィッチソード","weaponType":"sword","attr":"water","baseAtk":965},{"name":"清鳥のウィッチソード","weaponType":"sword","attr":"water","baseAtk":932},{"name":"殲滅型魔女式剣","weaponType":"sword","attr":"wind","baseAtk":850},{"name":"紅鳥のスチームソード","weaponType":"sword","attr":"volt","baseAtk":934},{"name":"禍鳥のスチームソード","weaponType":"sword","attr":"dark","baseAtk":936},{"name":"プリエステスソード","weaponType":"sword","attr":"fire","baseAtk":845},{"name":"蒸気式バスターソード","weaponType":"sword","attr":"dark","baseAtk":1027},{"name":"新型蒸気機関の剣","weaponType":"sword","attr":"volt","baseAtk":1027},{"name":"光型星石の剣","weaponType":"sword","attr":"light","baseAtk":877},{"name":"舞鳥ダストストームの剣","weaponType":"sword","attr":"wind","baseAtk":1037},{"name":"雪鳥の雷轟剣","weaponType":"sword","attr":"volt","baseAtk":1149},{"name":"風鳥式ツキミの剣","weaponType":"sword","attr":"fire","baseAtk":1046},{"name":"束縛の刀","weaponType":"sword","attr":"water","baseAtk":882},{"name":"正義の大剣","weaponType":"sword","attr":"fire","baseAtk":999},{"name":"業炎の魔手の剣","weaponType":"sword","attr":"fire","baseAtk":939},{"name":"縁鳥の烈風剣","weaponType":"sword","attr":"wind","baseAtk":1074},{"name":"束縛の意思","weaponType":"sword","attr":"light","baseAtk":1024},{"name":"凶鳥式聖なる祝日の剣","weaponType":"sword","attr":"dark","baseAtk":969},{"name":"フラミンゴの剣","weaponType":"sword","attr":"dark","baseAtk":1137},{"name":"セイクリッドソード","weaponType":"sword","attr":"dark","baseAtk":1166},{"name":"銀河の光の剣","weaponType":"sword","attr":"light","baseAtk":1170},{"name":"フクロウの剣","weaponType":"sword","attr":"volt","baseAtk":886},{"name":"賢鳥の漆黒の剣","weaponType":"sword","attr":"dark","baseAtk":1206},{"name":"禍鳥式永遠の剣","weaponType":"sword","attr":"water","baseAtk":1176},{"name":"運命の禍剣","weaponType":"sword","attr":"fire","baseAtk":1287},{"name":"リストブーケの剣","weaponType":"sword","attr":"water","baseAtk":1235},{"name":"清鳥のライトソード","weaponType":"sword","attr":"volt","baseAtk":921},{"name":"グラビトンソード","weaponType":"sword","attr":"water","baseAtk":1266},{"name":"改・仮想戦ソード黎","weaponType":"sword","attr":"dark","baseAtk":930},{"name":"ビギナーガン","weaponType":"gun","attr":"dark","baseAtk":552},{"name":"鋼鉄の銃","weaponType":"gun","attr":"volt","baseAtk":690},{"name":"1stガン","weaponType":"gun","attr":"fire","baseAtk":690},{"name":"黒の銃","weaponType":"gun","attr":"wind","baseAtk":690},{"name":"シャープガン","weaponType":"gun","attr":"light","baseAtk":690},{"name":"グレイトガン","weaponType":"gun","attr":"fire","baseAtk":850},{"name":"黒豹の銃","weaponType":"gun","attr":"light","baseAtk":850},{"name":"ハクチョウの銃","weaponType":"gun","attr":"volt","baseAtk":850},{"name":"改・グレイトガン壱式","weaponType":"gun","attr":"wind","baseAtk":871},{"name":"ゾディアックガン","weaponType":"gun","attr":"volt","baseAtk":929},{"name":"紅鳥の仮想戦銃","weaponType":"gun","attr":"dark","baseAtk":964},{"name":"賢鳥プリエステスの銃","weaponType":"gun","attr":"fire","baseAtk":911},{"name":"仮想戦ガン黎","weaponType":"gun","attr":"fire","baseAtk":911},{"name":"殲滅型魔女式銃","weaponType":"gun","attr":"wind","baseAtk":929},{"name":"雪鳥のウィッチガン","weaponType":"gun","attr":"fire","baseAtk":927},{"name":"舞鳥のカンナギ銃","weaponType":"gun","attr":"dark","baseAtk":933},{"name":"退魔の銃","weaponType":"gun","attr":"light","baseAtk":963},{"name":"禍鳥の炎獄銃","weaponType":"gun","attr":"fire","baseAtk":965},{"name":"聖鳥のスチームガン","weaponType":"gun","attr":"light","baseAtk":960},{"name":"凶鳥の仮想戦銃","weaponType":"gun","attr":"wind","baseAtk":918},{"name":"清鳥のカンナギ銃","weaponType":"gun","attr":"volt","baseAtk":933},{"name":"風鳥のアンデッドガン","weaponType":"gun","attr":"volt","baseAtk":914},{"name":"虚構戦式銃","weaponType":"gun","attr":"wind","baseAtk":1010},{"name":"風式巫女の銃","weaponType":"gun","attr":"wind","baseAtk":1026},{"name":"水ノ宣教師ノ銃","weaponType":"gun","attr":"water","baseAtk":911},{"name":"聖職者の火炎・銃型","weaponType":"gun","attr":"fire","baseAtk":1002},{"name":"カラスの銃","weaponType":"gun","attr":"volt","baseAtk":980},{"name":"モズの銃","weaponType":"gun","attr":"light","baseAtk":927},{"name":"嫉妬ノ猟銃","weaponType":"gun","attr":"fire","baseAtk":933},{"name":"正義の数式","weaponType":"gun","attr":"fire","baseAtk":1031},{"name":"雪鳥トリックナイトガン","weaponType":"gun","attr":"water","baseAtk":933},{"name":"風鳥トリックナイトガン","weaponType":"gun","attr":"dark","baseAtk":933},{"name":"ダークナイトガン","weaponType":"gun","attr":"dark","baseAtk":1037},{"name":"大祓ノ炎銃","weaponType":"gun","attr":"fire","baseAtk":933},{"name":"清鳥式聖なる祝日の銃","weaponType":"gun","attr":"light","baseAtk":952},{"name":"フェイクガン・闇","weaponType":"gun","attr":"dark","baseAtk":1060},{"name":"占星の光の銃","weaponType":"gun","attr":"light","baseAtk":961},{"name":"闇の黒魔術の銃","weaponType":"gun","attr":"dark","baseAtk":918},{"name":"改・殲滅型魔女式銃壱式","weaponType":"gun","attr":"fire","baseAtk":922},{"name":"スズメの銃","weaponType":"gun","attr":"volt","baseAtk":927},{"name":"天鳥の仮想戦銃","weaponType":"gun","attr":"water","baseAtk":1085},{"name":"海鳥のウィッチガン","weaponType":"gun","attr":"wind","baseAtk":1101},{"name":"正義の弩","weaponType":"gun","attr":"fire","baseAtk":1079},{"name":"探究の注射器","weaponType":"gun","attr":"wind","baseAtk":936},{"name":"グラビトンガン","weaponType":"gun","attr":"water","baseAtk":1193},{"name":"紅鳥ダストストームの銃","weaponType":"gun","attr":"light","baseAtk":1096},{"name":"舞鳥のスチームガン","weaponType":"gun","attr":"water","baseAtk":1107},{"name":"水式巫女の銃","weaponType":"gun","attr":"water","baseAtk":1241},{"name":"運命の聖銃","weaponType":"gun","attr":"volt","baseAtk":1217},{"name":"新型蒸気機関の銃","weaponType":"gun","attr":"water","baseAtk":1266},{"name":"舞鳥の炎獄銃","weaponType":"gun","attr":"fire","baseAtk":1201},{"name":"闇式巫女の銃","weaponType":"gun","attr":"dark","baseAtk":1273},{"name":"ビギナースピア","weaponType":"spear","attr":"light","baseAtk":549},{"name":"鋼鉄の槍","weaponType":"spear","attr":"water","baseAtk":683},{"name":"1stスピア","weaponType":"spear","attr":"volt","baseAtk":683},{"name":"黒の槍","weaponType":"spear","attr":"fire","baseAtk":683},{"name":"シャープスピア","weaponType":"spear","attr":"dark","baseAtk":683},{"name":"黒豹の槍","weaponType":"spear","attr":"fire","baseAtk":835},{"name":"グレイトスピア","weaponType":"spear","attr":"dark","baseAtk":835},{"name":"スズメの槍","weaponType":"spear","attr":"water","baseAtk":835},{"name":"ツバメの槍","weaponType":"spear","attr":"wind","baseAtk":835},{"name":"ウィッチスピア","weaponType":"spear","attr":"fire","baseAtk":835},{"name":"聖鳥の仮想戦槍","weaponType":"spear","attr":"fire","baseAtk":893},{"name":"賢鳥の仮想戦槍","weaponType":"spear","attr":"light","baseAtk":875},{"name":"仮想戦スピア黎","weaponType":"spear","attr":"dark","baseAtk":818},{"name":"殲滅型魔女式槍","weaponType":"spear","attr":"water","baseAtk":876},{"name":"紅鳥のウィッチスピア","weaponType":"spear","attr":"wind","baseAtk":875},{"name":"禍鳥のカンナギ槍","weaponType":"spear","attr":"water","baseAtk":873},{"name":"プリエステススピア","weaponType":"spear","attr":"water","baseAtk":877},{"name":"風鳥プリエステスの槍","weaponType":"spear","attr":"dark","baseAtk":885},{"name":"イマジナリースピア","weaponType":"spear","attr":"dark","baseAtk":974},{"name":"舞鳥のアンデッドスピア","weaponType":"spear","attr":"light","baseAtk":797},{"name":"改・殲滅型魔女式槍壱式","weaponType":"spear","attr":"water","baseAtk":894},{"name":"縁鳥式星の恋人の槍","weaponType":"spear","attr":"wind","baseAtk":831},{"name":"改・仮想戦スピア黎","weaponType":"spear","attr":"fire","baseAtk":900},{"name":"凶鳥のアンデッドスピア","weaponType":"spear","attr":"volt","baseAtk":908},{"name":"禍鳥式スウィムスピア","weaponType":"spear","attr":"wind","baseAtk":916},{"name":"清鳥式ツキミの槍","weaponType":"spear","attr":"fire","baseAtk":924},{"name":"虚構戦式槍","weaponType":"spear","attr":"fire","baseAtk":982},{"name":"観月の宴の槍【炎】","weaponType":"spear","attr":"fire","baseAtk":1016},{"name":"賢鳥ダストストームの槍","weaponType":"spear","attr":"fire","baseAtk":970},{"name":"束縛の長槍","weaponType":"spear","attr":"water","baseAtk":1007},{"name":"強欲ノ翼槍","weaponType":"spear","attr":"wind","baseAtk":989},{"name":"ハクチョウの槍","weaponType":"spear","attr":"dark","baseAtk":994},{"name":"紅鳥の妖光の槍","weaponType":"spear","attr":"light","baseAtk":999},{"name":"聖職者の漆黒・槍型","weaponType":"spear","attr":"dark","baseAtk":1018},{"name":"ハチドリの槍","weaponType":"spear","attr":"light","baseAtk":1001},{"name":"ツルの槍","weaponType":"spear","attr":"wind","baseAtk":909},{"name":"闇式不死身の槍","weaponType":"spear","attr":"dark","baseAtk":864},{"name":"禍鳥式神官の槍","weaponType":"spear","attr":"fire","baseAtk":999},{"name":"リファインドスピア","weaponType":"spear","attr":"light","baseAtk":1021},{"name":"新型プリエステススピア","weaponType":"spear","attr":"volt","baseAtk":872},{"name":"暴力の刺又","weaponType":"spear","attr":"water","baseAtk":1011},{"name":"改・虚構戦式槍","weaponType":"spear","attr":"water","baseAtk":1021},{"name":"天鳥のカンナギ槍","weaponType":"spear","attr":"light","baseAtk":1000},{"name":"ヒカリノヤリ","weaponType":"spear","attr":"light","baseAtk":918},{"name":"ビギナーハンマー","weaponType":"hammer","attr":"fire","baseAtk":551},{"name":"鋼鉄の槌","weaponType":"hammer","attr":"wind","baseAtk":686},{"name":"1stハンマー","weaponType":"hammer","attr":"light","baseAtk":686},{"name":"黒の槌","weaponType":"hammer","attr":"volt","baseAtk":686},{"name":"シャープハンマー","weaponType":"hammer","attr":"water","baseAtk":686},{"name":"黒豹の槌","weaponType":"hammer","attr":"fire","baseAtk":842},{"name":"グレイトハンマー","weaponType":"hammer","attr":"water","baseAtk":842},{"name":"フラミンゴの槌","weaponType":"hammer","attr":"light","baseAtk":842},{"name":"ハチドリの槌","weaponType":"hammer","attr":"volt","baseAtk":842},{"name":"プリエステスハンマー","weaponType":"hammer","attr":"volt","baseAtk":845},{"name":"クレーターハンマー","weaponType":"hammer","attr":"dark","baseAtk":911},{"name":"縁鳥の仮想戦槌","weaponType":"hammer","attr":"wind","baseAtk":964},{"name":"舞鳥の仮想戦槌","weaponType":"hammer","attr":"volt","baseAtk":856},{"name":"清鳥プリエステスの槌","weaponType":"hammer","attr":"light","baseAtk":856},{"name":"聖鳥プリエステスの槌","weaponType":"hammer","attr":"water","baseAtk":858},{"name":"仮想戦ハンマー黎","weaponType":"hammer","attr":"water","baseAtk":913},{"name":"殲滅型魔女式槌","weaponType":"hammer","attr":"volt","baseAtk":916},{"name":"覡ノ槌","weaponType":"hammer","attr":"volt","baseAtk":918},{"name":"雪鳥ダストストームの槌","weaponType":"hammer","attr":"volt","baseAtk":1010},{"name":"紅鳥の劇場型研究者の槌","weaponType":"hammer","attr":"fire","baseAtk":918},{"name":"禍鳥プリエステスの槌","weaponType":"hammer","attr":"wind","baseAtk":964},{"name":"新型司祭の槌","weaponType":"hammer","attr":"wind","baseAtk":1060},{"name":"風鳥式星の恋人の槌","weaponType":"hammer","attr":"fire","baseAtk":988},{"name":"虚構戦式槌","weaponType":"hammer","attr":"wind","baseAtk":1060},{"name":"賢鳥式スウィムハンマー","weaponType":"hammer","attr":"water","baseAtk":1012},{"name":"水ノ宣教師ノ槌","weaponType":"hammer","attr":"water","baseAtk":886},{"name":"舞鳥式ツキミの槌","weaponType":"hammer","attr":"fire","baseAtk":1031},{"name":"憤怒ノ蒼槌","weaponType":"hammer","attr":"light","baseAtk":1041},{"name":"正義の鉄槌","weaponType":"hammer","attr":"light","baseAtk":903},{"name":"ツバメの槌","weaponType":"hammer","attr":"water","baseAtk":982},{"name":"改・仮想戦ハンマー黎","weaponType":"hammer","attr":"wind","baseAtk":865},{"name":"海鳥の仮想戦槌","weaponType":"hammer","attr":"volt","baseAtk":1010},{"name":"聖鳥式聖なる祝日の槌","weaponType":"hammer","attr":"light","baseAtk":1046},{"name":"雷ノ宣教師ノ槌","weaponType":"hammer","attr":"volt","baseAtk":860},{"name":"光ノ不規則ノ槌","weaponType":"hammer","attr":"light","baseAtk":1075},{"name":"凶鳥ダストストームの槌","weaponType":"hammer","attr":"light","baseAtk":1062},{"name":"雪鳥ショコラハンマー","weaponType":"hammer","attr":"light","baseAtk":1019},{"name":"改・殲滅型魔女式槌壱式","weaponType":"hammer","attr":"dark","baseAtk":1075},{"name":"聖職者の深水・槌型","weaponType":"hammer","attr":"water","baseAtk":1182},{"name":"束縛の斧","weaponType":"hammer","attr":"fire","baseAtk":1171},{"name":"暴力の凶器","weaponType":"hammer","attr":"dark","baseAtk":1194},{"name":"暴力の意思","weaponType":"hammer","attr":"fire","baseAtk":1188},{"name":"幼馴染の紅槌","weaponType":"hammer","attr":"light","baseAtk":1307},{"name":"共謀の風槌","weaponType":"hammer","attr":"volt","baseAtk":1310},{"name":"ビギナーアーチ","weaponType":"bow","attr":"wind","baseAtk":551},{"name":"鋼鉄の弓","weaponType":"bow","attr":"dark","baseAtk":686},{"name":"1stアーチ","weaponType":"bow","attr":"water","baseAtk":686},{"name":"黒の弓","weaponType":"bow","attr":"wind","baseAtk":686},{"name":"シャープアーチ","weaponType":"bow","attr":"fire","baseAtk":686},{"name":"黒豹の弓","weaponType":"bow","attr":"volt","baseAtk":842},{"name":"グレイトアーチ","weaponType":"bow","attr":"wind","baseAtk":842},{"name":"フクロウの弓","weaponType":"bow","attr":"dark","baseAtk":842},{"name":"ウィッチアーチ","weaponType":"bow","attr":"water","baseAtk":843},{"name":"新型黒豹の弓","weaponType":"bow","attr":"wind","baseAtk":884},{"name":"カモメの弓","weaponType":"bow","attr":"water","baseAtk":940},{"name":"禍鳥の仮想戦弓","weaponType":"bow","attr":"volt","baseAtk":929},{"name":"清鳥の仮想戦弓","weaponType":"bow","attr":"fire","baseAtk":964},{"name":"仮想戦アーチ黎","weaponType":"bow","attr":"water","baseAtk":931},{"name":"風鳥のカンナギ弓","weaponType":"bow","attr":"light","baseAtk":928},{"name":"聖鳥のカンナギ弓","weaponType":"bow","attr":"wind","baseAtk":965},{"name":"殲滅型魔女式弓","weaponType":"bow","attr":"fire","baseAtk":969},{"name":"プリエステスアーチ","weaponType":"bow","attr":"fire","baseAtk":929},{"name":"舞鳥プリエステスの弓","weaponType":"bow","attr":"fire","baseAtk":919},{"name":"雪鳥のカンナギ弓","weaponType":"bow","attr":"light","baseAtk":927},{"name":"縁鳥ダストストームの弓","weaponType":"bow","attr":"volt","baseAtk":973},{"name":"凶鳥プリエステスの弓","weaponType":"bow","attr":"light","baseAtk":937},{"name":"聖鳥の水月の弓","weaponType":"bow","attr":"water","baseAtk":1029},{"name":"賢鳥の劇場型研究者の弓","weaponType":"bow","attr":"wind","baseAtk":904},{"name":"新型プリエステスアーチ","weaponType":"bow","attr":"dark","baseAtk":943},{"name":"マスプロダクションアーチ","weaponType":"bow","attr":"wind","baseAtk":994},{"name":"清鳥のアンデッドアーチ","weaponType":"bow","attr":"wind","baseAtk":949},{"name":"紅鳥式スウィムアーク","weaponType":"bow","attr":"water","baseAtk":949},{"name":"風式巫女の弓","weaponType":"bow","attr":"wind","baseAtk":994},{"name":"風型起死回生の弓","weaponType":"bow","attr":"wind","baseAtk":937},{"name":"虚構戦式弓","weaponType":"bow","attr":"fire","baseAtk":1060},{"name":"舞鳥トリックナイトアーチ","weaponType":"bow","attr":"volt","baseAtk":993},{"name":"正義の意思の弓","weaponType":"bow","attr":"dark","baseAtk":1003},{"name":"雷式巫女の弓","weaponType":"bow","attr":"volt","baseAtk":1066},{"name":"賢鳥式コトブキアーチ","weaponType":"bow","attr":"light","baseAtk":1003},{"name":"エナガの弓","weaponType":"bow","attr":"fire","baseAtk":1013},{"name":"改・仮想戦アーチ黎","weaponType":"bow","attr":"light","baseAtk":1089},{"name":"縁鳥ショコラアーチ","weaponType":"bow","attr":"light","baseAtk":998},{"name":"聖鳥式永遠の弓","weaponType":"bow","attr":"fire","baseAtk":1095},{"name":"慮ノ奏射","weaponType":"bow","attr":"water","baseAtk":947},{"name":"凶鳥のライトアーチ","weaponType":"bow","attr":"fire","baseAtk":956},{"name":"海鳥のカンナギ弓","weaponType":"bow","attr":"fire","baseAtk":1155},{"name":"幼馴染の賢弓","weaponType":"bow","attr":"dark","baseAtk":1209},{"name":"深水式空想型弓","weaponType":"bow","attr":"water","baseAtk":1259},{"name":"風鳥のスチームアーチ","weaponType":"bow","attr":"water","baseAtk":1166},{"name":"ビギナーロッド","weaponType":"staff","attr":"volt","baseAtk":556},{"name":"鋼鉄の杖","weaponType":"staff","attr":"water","baseAtk":700},{"name":"1stロッド","weaponType":"staff","attr":"volt","baseAtk":700},{"name":"黒の杖","weaponType":"staff","attr":"wind","baseAtk":700},{"name":"シャープロッド","weaponType":"staff","attr":"light","baseAtk":700},{"name":"黒豹の杖","weaponType":"staff","attr":"wind","baseAtk":874},{"name":"グレイトロッド","weaponType":"staff","attr":"light","baseAtk":874},{"name":"ツルの杖","weaponType":"staff","attr":"water","baseAtk":874},{"name":"ステラロッド","weaponType":"staff","attr":"light","baseAtk":929},{"name":"雪鳥の仮想戦杖","weaponType":"staff","attr":"water","baseAtk":964},{"name":"紅鳥プリエステスの杖","weaponType":"staff","attr":"water","baseAtk":964},{"name":"禍鳥のウィッチロッド","weaponType":"staff","attr":"light","baseAtk":911},{"name":"殲滅型魔女式杖","weaponType":"staff","attr":"dark","baseAtk":929},{"name":"縁鳥のカンナギ杖","weaponType":"staff","attr":"dark","baseAtk":964},{"name":"仮想戦ロッド黎","weaponType":"staff","attr":"water","baseAtk":933},{"name":"賢鳥のスチームロッド","weaponType":"staff","attr":"volt","baseAtk":961},{"name":"プリエステスロッド","weaponType":"staff","attr":"wind","baseAtk":916},{"name":"新型蒸気機関の杖","weaponType":"staff","attr":"volt","baseAtk":1057},{"name":"雪鳥式星の恋人の杖","weaponType":"staff","attr":"wind","baseAtk":865},{"name":"舞鳥式星の恋人の杖","weaponType":"staff","attr":"dark","baseAtk":988},{"name":"風型アストロノミーロッド","weaponType":"staff","attr":"wind","baseAtk":952},{"name":"闇型アストロノミーロッド","weaponType":"staff","attr":"dark","baseAtk":1087},{"name":"改・殲滅型魔女式杖壱式","weaponType":"staff","attr":"light","baseAtk":1002},{"name":"聖鳥式スウィムロッド","weaponType":"staff","attr":"wind","baseAtk":1037},{"name":"凶鳥式ツキミの杖","weaponType":"staff","attr":"dark","baseAtk":1097},{"name":"光ノ宣教師ノ杖","weaponType":"staff","attr":"light","baseAtk":974},{"name":"束縛の杖","weaponType":"staff","attr":"dark","baseAtk":1077},{"name":"色欲ノ秘杖","weaponType":"staff","attr":"water","baseAtk":1023},{"name":"風鳥ダストストームの杖","weaponType":"staff","attr":"wind","baseAtk":1018},{"name":"縁鳥トリックナイトロッド","weaponType":"staff","attr":"fire","baseAtk":1057},{"name":"焔の黒魔術の杖","weaponType":"staff","attr":"fire","baseAtk":944},{"name":"闇式巫女の杖","weaponType":"staff","attr":"dark","baseAtk":1080},{"name":"禍鳥式聖なる祝日の杖","weaponType":"staff","attr":"dark","baseAtk":972},{"name":"紅鳥式コトブキロッド","weaponType":"staff","attr":"volt","baseAtk":921},{"name":"聖鳥式神官の杖","weaponType":"staff","attr":"volt","baseAtk":989},{"name":"改・仮想戦ロッド黎","weaponType":"staff","attr":"light","baseAtk":1099},{"name":"惑星の雷鳴型杖","weaponType":"staff","attr":"volt","baseAtk":963},{"name":"探究の王冠杖","weaponType":"staff","attr":"wind","baseAtk":954},{"name":"賢鳥の機械式発動機の杖","weaponType":"staff","attr":"water","baseAtk":1209},{"name":"聖職者の深水・杖型","weaponType":"staff","attr":"water","baseAtk":1233},{"name":"ディスティニーロッド","weaponType":"staff","attr":"dark","baseAtk":963},{"name":"清鳥ダストストームの杖","weaponType":"staff","attr":"dark","baseAtk":1213}];
+
+const BASE_CARD_ATK = 160; // スタイル・武器カード共通の標準ATK。ここにボーナスが加算されていく。
+
+const CARD_POOL = [];
+STYLE_CARDS_DATA.forEach(row=>{
+  const eff = classifyStyleSkill(row.skill);
+  CARD_POOL.push({
+    id:'style_'+(uid++), type:'style',
+    attr: row.attr, weaponType: row.weaponType, styleGroup: row.style, bird: row.bird,
+    name: `${row.style}・${row.bird}`,
+    desc: row.skill,
+    note: row.note,
+    effect: eff,
+    baseAtk: BASE_CARD_ATK, cp: 1
+  });
+});
+
+// 武器カード：実データ（トワツガイ_武器.xlsx）から生成。
+// baseAtkは一律160に固定（元データのbaseAtkは使用しない）。
+WEAPON_CARDS_DATA.forEach(row=>{
+  CARD_POOL.push({
+    id:'weapon_'+(uid++), type:'weapon', attr: row.attr, weaponType: row.weaponType,
+    name: row.name,
+    desc:`場に出すと合計ATKに加算される。得意武器種や同属性のスタイルと組み合わせると強化される。`,
+    baseAtk: 160, cp:1
+  });
+});
+
+// 召喚柱カード：実データ（アリーナ_召喚柱.xlsx）から生成。
+SUMMON_CARDS_DATA.forEach(row=>{
+  CARD_POOL.push({
+    id:'summon_'+(uid++), type:'summon', attr: row.attr,
+    name: row.name,
+    desc: row.skillText,
+    cp:3, effect: row.effect
+  });
+});
+
+const LEADER_BASE_HP = 10000;
+// 属性ごとの固定リーダースキル（リーダーに選んだスタイルカードの属性で決まる）
+const LEADER_SKILL_DESC = {
+  fire: '戦闘開始時、HP+1500。',
+  water: '毎ターン開始時、CP上限+1。',
+  wind: '自分の場のスタイルカードのATKボーナスを+5%する。',
+  volt: '戦闘開始時の手札を+1枚。',
+  light: '自分の属性が有利な時、ATKボーナスをさらに+10%する。',
+  dark: '召喚柱カードのCP消費を-1する（最低1）。'
+};
+// リーダーは「デッキに入っているスタイルカードの中から選んだ1枚」。
+// そのカード自身の情報（名前・属性）＋属性ごとの固定リーダースキルを組み合わせて扱う。
+function buildLeaderFromCard(card){
+  return {
+    id: card.id, cardId: card.id, type:'leader', attr: card.attr,
+    name: card.name, desc: LEADER_SKILL_DESC[card.attr], bird: card.bird,
+    baseHp: LEADER_BASE_HP, leaderSkill: card.attr,
+    leaderStackCount: 1
+  };
+}
+
+/* =====================================================================
+   GAME STATE
+===================================================================== */
+let selectedLeaderId = null;
+let deckCounts = {}; // cardId -> count (max 3)
+let activeFilter = 'all';
+let poolSearchQuery = '';
+function setPoolSearch(v){ poolSearchQuery = v.trim(); renderBuilder(); }
+
+/* ---------------- Online (PeerJS) state ---------------- */
+let myUsername = (function(){
+  try{ return localStorage.getItem('twcard_username') || ''; }catch(e){ return ''; }
+})();
+let opponentUsername = '';
+function setUsername(v){
+  myUsername = v.trim().slice(0, 20);
+  try{ localStorage.setItem('twcard_username', myUsername); }catch(e){}
+}
+function displayName(name, fallback){
+  return (name && name.trim()) ? name.trim() : fallback;
+}
+
+let netRole = null;   // null(オフライン) | 'host' | 'guest'
+let peer = null;
+let conn = null;
+let hostOwnReady = false;
+let guestSubmitted = false;
+let guestDeckMsg = null; // {leaderId, deckCounts} received by host from guest
+let roomCode = null;          // ホスト:自分のPeer ID／ゲスト:入室に使ったコード（再接続に使用）
+let roomDisplayCode = null;   // 画面に表示・コピーする「人間向け」の部屋コード（日本語等も可）
+let connStatus = 'idle';      // 'idle' | 'connecting' | 'connected' | 'lost' | 'failed'
+let reconnectAttempts = 0;
+let reconnectTimer = null;
+const MAX_RECONNECT_ATTEMPTS = 8;
+
+const CP_MAX = 3;
+const MAX_PLAYS_PER_TURN = 3;
+const RESULT_DISPLAY_DELAY_MS = 1000; // 攻撃演出が見えてから勝敗メッセージを出すまでの間
+
+let game = null; // battle state
+let pendingHandIdx = null; // 場に出す先のスロットを選択中の手札インデックス（style/weaponのみ）
+let lastHp = {me:null, enemy:null}; // 被弾エフェクト判定用に直前のHPを記録
+
+function triggerHitEffect(rowId, barWrapId, damage){
+  const row = document.getElementById(rowId);
+  const barWrap = document.getElementById(barWrapId);
+  if(!row || !barWrap) return;
+  row.classList.remove('shake'); void row.offsetWidth; row.classList.add('shake');
+  barWrap.classList.remove('hit-flash'); void barWrap.offsetWidth; barWrap.classList.add('hit-flash');
+  const popup = document.createElement('div');
+  popup.className = 'dmg-popup';
+  popup.textContent = '-' + damage.toLocaleString();
+  barWrap.appendChild(popup);
+  setTimeout(()=>{ row.classList.remove('shake'); barWrap.classList.remove('hit-flash'); popup.remove(); }, 1000);
+}
+
+// taken=true: 自分がダメージを受けた（被弾） / taken=false: 相手にダメージを与えた（攻撃成功）
+function showAttackBurst(damage, taken){
+  const burst = document.createElement('div');
+  burst.className = 'attack-burst' + (taken ? ' taken' : '');
+  burst.innerHTML = `
+    <div class="ab-ring"></div>
+    <div class="ab-label">${taken ? '被弾！' : 'アタック！'}</div>
+    <div class="ab-num">-${damage.toLocaleString()}</div>
+  `;
+  document.body.appendChild(burst);
+  setTimeout(()=>burst.remove(), 1000);
+
+  const wrap = document.querySelector('.battle-wrap');
+  if(wrap){
+    wrap.classList.remove('screen-shake'); void wrap.offsetWidth; wrap.classList.add('screen-shake');
+    setTimeout(()=>wrap.classList.remove('screen-shake'), 400);
+  }
+}
+
+function cardById(id){ return CARD_POOL.find(c=>c.id===id); }
+const CARD_INDEX_BY_ID = {};
+CARD_POOL.forEach((c,i)=>{ CARD_INDEX_BY_ID[c.id]=i; });
+function leaderById(id){
+  const card = cardById(id);
+  if(!card || card.type!=='style') return null;
+  return buildLeaderFromCard(card);
+}
+
+/* ---------------- Perspective helpers ----------------
+   ホストは常に game.me = 自分／game.enemy = 相手 として権威あるロジックを実行する。
+   ゲストは自分の画面上では「自分」を見たいので、表示・入力だけ視点を入れ替える。 */
+function mySide(){ return netRole==='guest' ? 'enemy' : 'me'; }
+function enemySideOf(){ return netRole==='guest' ? 'me' : 'enemy'; }
+function myState(){ return game[mySide()]; }
+function enemyState(){ return game[enemySideOf()]; }
+function isMyTurn(){ return !!game && game.currentTurnSide === mySide(); }
+function actorLabel(side){
+  if(game && game.mode==='online') return side==='me' ? 'ホスト' : 'ゲスト';
+  return side==='me' ? 'あなた' : '相手';
+}
+
+/* ---------------- State (de)serialization for network sync ---------------- */
+function serializePlayer(p){
+  return {
+    leaderId: p.leader.id, leaderStackCount: p.leader.leaderStackCount||1, hp:p.hp, maxHp:p.maxHp,
+    deck:p.deck.map(c=>c.id), graveyard:p.graveyard.map(c=>c.id), hand:p.hand.map(c=>c.id),
+    style:p.style.map(s=> s?{cardId:s.card.id, count:s.count}:null),
+    weapon:p.weapon.map(s=> s?{cardId:s.card.id, count:s.count}:null),
+    cpMax:p.cpMax, cp:p.cp, pendingCpDown:p.pendingCpDown||0,
+    disableNext:p.disableNext||null, attrOverride:p.attrOverride||null, summonAtkBonus:p.summonAtkBonus||0,
+    playsUsedThisTurn:p.playsUsedThisTurn||0,
+    nextTurnExtraDraw:p.nextTurnExtraDraw||0, nextTurnExtraCp:p.nextTurnExtraCp||0,
+    cpBonusGrantedThisTurn:!!p.cpBonusGrantedThisTurn
+  };
+}
+function deserializePlayer(o){
+  const leader = leaderById(o.leaderId);
+  if(leader) leader.leaderStackCount = o.leaderStackCount||1;
+  return {
+    leader, hp:o.hp, maxHp:o.maxHp,
+    deck:o.deck.map(cardById), graveyard:o.graveyard.map(cardById), hand:o.hand.map(cardById),
+    style:o.style.map(s=> s?{card:cardById(s.cardId), count:s.count}:null),
+    weapon:o.weapon.map(s=> s?{card:cardById(s.cardId), count:s.count}:null),
+    cpMax:o.cpMax, cp:o.cp, pendingCpDown:o.pendingCpDown,
+    disableNext:o.disableNext, attrOverride:o.attrOverride||null, summonAtkBonus:o.summonAtkBonus,
+    playsUsedThisTurn:o.playsUsedThisTurn,
+    nextTurnExtraDraw:o.nextTurnExtraDraw||0, nextTurnExtraCp:o.nextTurnExtraCp||0,
+    cpBonusGrantedThisTurn:!!o.cpBonusGrantedThisTurn
+  };
+}
+function serializeGame(g){
+  return {
+    turn:g.turn, firstTurnPlayer:g.firstTurnPlayer, mode:g.mode,
+    currentTurnSide:g.currentTurnSide, over:g.over, winnerSide:g.winnerSide||null,
+    playsUsedThisTurn:g.playsUsedThisTurn||0,
+    me: serializePlayer(g.me), enemy: serializePlayer(g.enemy), log: g.log
+  };
+}
+function deserializeGame(o){
+  return {
+    turn:o.turn, firstTurnPlayer:o.firstTurnPlayer, mode:o.mode,
+    currentTurnSide:o.currentTurnSide, over:o.over, winnerSide:o.winnerSide,
+    playsUsedThisTurn:o.playsUsedThisTurn||0,
+    me: deserializePlayer(o.me), enemy: deserializePlayer(o.enemy), log: o.log||[]
+  };
+}
+function renderLogPanel(){
+  const panel = document.getElementById('logPanel');
+  if(!panel) return;
+  panel.innerHTML='';
+  (game.log||[]).forEach(entry=>{
+    const div = document.createElement('div');
+    if(entry.isMark) div.innerHTML = `<span class="turn-mark">${entry.text}</span>`;
+    else div.textContent = entry.text;
+    panel.appendChild(div);
+  });
+  panel.scrollTop = panel.scrollHeight;
+}
+
+function applyIncomingState(state){
+  const wasOver = game && game.over;
+  game = deserializeGame(state);
+  renderLogPanel();
+  renderBattle();
+  if(game.over && !wasOver){
+    guestSubmitted = false; // 再戦時にあらためて準備を求める
+    const winner = game.winnerSide;
+    setTimeout(()=>showResultForSide(winner), RESULT_DISPLAY_DELAY_MS);
+  }
+}
+
+/* ---------------- Player-facing action requests ----------------
+   自分の番のカード操作は、ホスト/シングルプレイならローカルで直接処理し、
+   ゲストならホストへアクション要求を送って結果（stateメッセージ）を待つ。 */
+function requestPlayCard(idx, slotIndex){
+  if(!game || game.over || !isMyTurn()) return;
+  pendingHandIdx = null;
+  if(netRole==='guest'){ sendMsg({type:'action', kind:'play', handIdx: idx, slotIndex}); }
+  else { playCard(mySide(), idx, slotIndex); }
+}
+function requestStackLeader(idx){
+  if(!game || game.over || !isMyTurn()) return;
+  pendingHandIdx = null;
+  if(netRole==='guest'){ sendMsg({type:'action', kind:'stackLeader', handIdx: idx}); }
+  else { stackOntoLeader(mySide(), idx); }
+}
+function requestEndTurn(){
+  if(!game || game.over || !isMyTurn()) return;
+  if(netRole==='guest'){ sendMsg({type:'action', kind:'endTurn'}); }
+  else { finishAttackPhase(mySide()); }
+}
+
+/* ---------------- Navigation ---------------- */
+// バトル画面用：白・黒・灰色だけを使ったランダムなグラデーション背景を生成する。
+function randomMonoGradient(){
+  const angle = Math.floor(Math.random()*360);
+  const mono = ()=>{ const v = Math.floor(Math.random()*256); return `rgb(${v},${v},${v})`; };
+  const stopCount = 3 + Math.floor(Math.random()*2); // 3〜4色
+  const stops = [];
+  for(let i=0;i<stopCount;i++){
+    const pos = Math.round((i/(stopCount-1))*100);
+    stops.push(`${mono()} ${pos}%`);
+  }
+  return `linear-gradient(${angle}deg, ${stops.join(', ')})`;
+}
+function goTo(name){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  document.getElementById('resultOverlay').classList.remove('show');
+  document.getElementById('masthead').style.display = (name==='battle') ? 'none' : 'flex';
+  document.body.classList.toggle('battle-mode', name==='battle');
+  document.documentElement.classList.toggle('battle-mode', name==='battle');
+  if(name==='battle'){
+    document.body.style.background = randomMonoGradient();
+  } else {
+    document.body.style.background = '';
+  }
+  if(name==='build') renderBuilder();
+  if(name==='deckselect') renderDeckSelectScreen();
+  if(name==='online') resetOnlineLobbyUI();
+}
+
+let deckSelectPurpose = 'ai'; // 'ai' | 'online' : デッキ選択画面からどこへ進むか
+let editingSlotIndex = null;  // 現在デッキ編集画面で編集中のスロット番号
+let selectedOnlineDeckIdx = null; // 対人戦で「選択」を押して待機中のデッキスロット番号（未選択はnull）
+
+function enterDeckSelect(purpose){
+  deckSelectPurpose = purpose;
+  goTo('deckselect');
+}
+
+function rematchBattle(){
+  document.getElementById('resultOverlay').classList.remove('show');
+  // 直前と同じデッキ（selectedLeaderId / deckCounts）で再戦する。
+  // オンライン対戦の場合は双方が押すことで再戦が成立する（既存の準備完了フローを再利用）。
+  onStartBattleClicked();
+}
+
+function quitToTitle(){
+  document.getElementById('resultOverlay').classList.remove('show');
+  if(conn){ try{ conn.close(); }catch(e){} }
+  if(peer && !peer.destroyed){ try{ peer.destroy(); }catch(e){} }
+  netRole = null; conn = null; peer = null;
+  hostOwnReady = false; guestSubmitted = false; guestDeckMsg = null;
+  selectedOnlineDeckIdx = null;
+  opponentUsername = '';
+  game = null;
+  updateOnlineBanner();
+  goTo('title');
+}
+
+/* ---------------- Online lobby: PeerJS ---------------- */
+function copyRoomCode(){
+  const code = document.getElementById('roomCodeDisplay').textContent.trim();
+  if(!code) return;
+  const btn = document.getElementById('copyRoomCodeBtn');
+  const showCopied = ()=>{
+    const original = 'コードをコピー';
+    btn.textContent = 'コピーしました！';
+    setTimeout(()=>{ btn.textContent = original; }, 1500);
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(code).then(showCopied).catch(()=>fallbackCopy(code, showCopied));
+  } else {
+    fallbackCopy(code, showCopied);
+  }
+}
+function fallbackCopy(text, onDone){
+  try{
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    if(onDone) onDone();
+  }catch(e){ alert('コピーに失敗しました。手動で選択してコピーしてください。'); }
+}
+
+// ロビー画面の状態バッジ（●アイコン＋文言）を更新する共通ヘルパー
+// state: 'waiting' | 'connected' | 'error' | null（非表示）
+function setLobbyBadge(badgeId, textId, state, text){
+  const badge = document.getElementById(badgeId);
+  const textEl = document.getElementById(textId);
+  if(!badge || !textEl) return;
+  badge.classList.remove('waiting','connected','error');
+  if(!state){ badge.style.display='none'; return; }
+  badge.style.display='inline-flex';
+  badge.classList.add(state);
+  textEl.textContent = text;
+}
+
+/* ---------------- 部屋コードの変換 ----------------
+   PeerJSの接続ID（内部で使う識別子）は仕様上、半角英数字・ハイフン・
+   アンダースコアしか使えない。日本語・全角文字も部屋コードとして
+   使えるようにするため、そのまま英数字だけの文字列であれば直接IDとして使い、
+   それ以外の文字（日本語・全角など）が含まれる場合は、決まった手順で
+   短い英数字の文字列に変換（ハッシュ化）してIDとして使う。
+   同じ文字列を入力すれば、ホスト側でもゲスト側でも必ず同じ変換結果になるため、
+   「合言葉」として日本語の部屋コードをそのまま共有できる。 */
+function isAsciiSafeRoomCode(str){
+  return /^[A-Za-z0-9](?:[A-Za-z0-9_-]*[A-Za-z0-9])?$/.test(str);
+}
+function hashRoomCode(str){
+  function fnv1a(s, seed){
+    let h = seed >>> 0;
+    for(let i=0;i<s.length;i++){
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h >>> 0;
+  }
+  const h1 = fnv1a(str, 0x811c9dc5);
+  const h2 = fnv1a(str.split('').reverse().join(''), 0x01000193);
+  return 'r' + h1.toString(36) + h2.toString(36);
+}
+// 入力された部屋コード文字列から、実際にPeerJSの接続に使うID文字列を求める
+function resolveRoomCodeToPeerId(str){
+  return isAsciiSafeRoomCode(str) ? str : hashRoomCode(str);
+}
+// 部屋を作る／入る 画面に入り直した時、前回の接続表示が残らないようにリセットする
+function resetOnlineLobbyUI(){
+  setLobbyBadge('hostBadge','hostBadgeText',null,'');
+  setLobbyBadge('guestBadge','guestBadgeText',null,'');
+  document.getElementById('roomCodeDisplay').style.display='none';
+  document.getElementById('roomCodeDisplay').classList.remove('waiting','connected');
+  document.getElementById('roomCodeLabel').style.display='none';
+  document.getElementById('copyRoomCodeBtn').style.display='none';
+  document.getElementById('hostStatus').textContent='';
+  document.getElementById('guestStatus').textContent='';
+  selectedOnlineDeckIdx = null;
+}
+
+function createRoom(){
+  netRole='host';
+  opponentUsername='';
+  const rawInput = (document.getElementById('customRoomCodeInput').value||'').trim().slice(0,40);
+  if(rawInput.length>40){
+    setLobbyBadge('hostBadge','hostBadgeText','error','エラー');
+    document.getElementById('hostStatus').textContent = '部屋コードは40文字以内で入力してください。';
+    return;
+  }
+  // 半角英数字ならそのままID、日本語・全角などが含まれる場合は変換して安全なIDを作る
+  const customId = rawInput ? resolveRoomCodeToPeerId(rawInput) : null;
+  document.getElementById('roomCodeDisplay').style.display='none';
+  document.getElementById('roomCodeLabel').style.display='none';
+  document.getElementById('copyRoomCodeBtn').style.display='none';
+  document.getElementById('roomCodeDisplay').classList.remove('waiting','connected');
+  setLobbyBadge('hostBadge','hostBadgeText','waiting','準備中…');
+  document.getElementById('hostStatus').textContent = '接続準備中…';
+  peer = customId ? new Peer(customId) : new Peer();
+  peer.on('open', id=>{
+    roomCode = id;
+    roomDisplayCode = rawInput || id; // 表示・共有用（日本語入力ならそのまま表示）
+    document.getElementById('roomCodeLabel').style.display='block';
+    document.getElementById('roomCodeDisplay').style.display='block';
+    document.getElementById('roomCodeDisplay').textContent = roomDisplayCode;
+    document.getElementById('roomCodeDisplay').classList.add('waiting');
+    document.getElementById('copyRoomCodeBtn').style.display='block';
+    setLobbyBadge('hostBadge','hostBadgeText','waiting','部屋を作成しました。相手の入室を待っています…');
+    document.getElementById('hostStatus').textContent = 'このコードを対戦相手に共有し、相手の入室をお待ちください。';
+  });
+  peer.on('connection', c=>{
+    conn = c;
+    setupConn();
+    connStatus='connected'; reconnectAttempts=0; clearTimeout(reconnectTimer);
+    updateConnStatusUI();
+    document.getElementById('roomCodeDisplay').classList.remove('waiting');
+    document.getElementById('roomCodeDisplay').classList.add('connected');
+    setLobbyBadge('hostBadge','hostBadgeText','connected','対戦相手と接続しました！');
+    if(conn.open) sendMsg({type:'hello', username: myUsername});
+    else conn.on('open', ()=>{ sendMsg({type:'hello', username: myUsername}); });
+    if(game && game.mode==='online' && !game.over){
+      // 対戦中の再接続：ロビーには戻らず、現在の状態をそのまま相手へ再送する
+      addLog('── 対戦相手が再接続しました ──', true);
+      sendMsg({type:'state', state: serializeGame(game)});
+      renderBattle();
+    } else {
+      document.getElementById('hostStatus').textContent = '対戦相手が接続しました！デッキを選んでください。';
+      setTimeout(()=>{ updateOnlineBanner(); goTo('deckselect'); }, 600);
+    }
+  });
+  peer.on('error', e=>{
+    setLobbyBadge('hostBadge','hostBadgeText','error','エラーが発生しました');
+    if(e.type==='unavailable-id'){
+      document.getElementById('hostStatus').textContent = 'そのコードは既に使われています。別のコードを指定するか、空欄にして自動発行してください。';
+    } else {
+      document.getElementById('hostStatus').textContent = '通信エラー: '+e.type;
+    }
+  });
+}
+
+function joinRoom(){
+  const code = document.getElementById('joinCodeInput').value.trim();
+  if(!code){
+    setLobbyBadge('guestBadge','guestBadgeText','error','コード未入力');
+    document.getElementById('guestStatus').textContent = 'コードを入力してください。';
+    return;
+  }
+  roomDisplayCode = code;
+  roomCode = resolveRoomCodeToPeerId(code); // ホストと同じ変換ルールで実際の接続IDを求める
+  netRole='guest';
+  opponentUsername='';
+  connStatus='connecting';
+  peer = new Peer();
+  setLobbyBadge('guestBadge','guestBadgeText','waiting','接続中…');
+  document.getElementById('guestStatus').textContent = '接続中…';
+  peer.on('open', ()=>{
+    conn = peer.connect(roomCode, {reliable:true});
+    setupConn();
+    conn.on('open', ()=>{
+      connStatus='connected'; reconnectAttempts=0; clearTimeout(reconnectTimer);
+      updateConnStatusUI();
+      sendMsg({type:'hello', username: myUsername});
+      setLobbyBadge('guestBadge','guestBadgeText','connected','接続しました！');
+      document.getElementById('guestStatus').textContent = '接続しました！デッキを選んでください。';
+      setTimeout(()=>{ updateOnlineBanner(); goTo('deckselect'); }, 600);
+    });
+  });
+  peer.on('error', e=>{
+    setLobbyBadge('guestBadge','guestBadgeText','error','接続に失敗しました');
+    document.getElementById('guestStatus').textContent = '通信エラー: '+e.type;
+  });
+}
+
+function setupConn(){
+  conn.on('data', handleMessage);
+  conn.on('close', handleDisconnect);
+  conn.on('error', handleDisconnect);
+}
+
+/* ---------------- 切断検知・再接続 ---------------- */
+function handleDisconnect(){
+  if(connStatus==='lost' || connStatus==='failed') return; // 多重発火防止
+  connStatus='lost';
+  updateConnStatusUI();
+  if(game && !game.over){
+    addLog('── 対戦相手との接続が切断されました ──', true);
+  }
+  if(netRole==='guest'){
+    reconnectAttempts = 0;
+    scheduleReconnect();
+  }
+  // ホスト側はPeerの'connection'待受けが生きているので、相手からの再接続を待つだけでよい
+}
+
+function scheduleReconnect(){
+  clearTimeout(reconnectTimer);
+  if(reconnectAttempts >= MAX_RECONNECT_ATTEMPTS){
+    connStatus='failed';
+    updateConnStatusUI();
+    return;
+  }
+  connStatus='connecting';
+  updateConnStatusUI();
+  const delay = Math.min(1000 * Math.pow(1.6, reconnectAttempts), 8000);
+  reconnectTimer = setTimeout(()=>{ reconnectAttempts++; attemptReconnectOnce(); }, delay);
+}
+
+function attemptReconnectOnce(){
+  if(netRole!=='guest' || !roomCode) return;
+  updateConnStatusUI();
+  const doConnect = ()=>{
+    try{
+      conn = peer.connect(roomCode, {reliable:true});
+      setupConn();
+      conn.on('open', ()=>{
+        connStatus='connected'; reconnectAttempts=0; clearTimeout(reconnectTimer);
+        updateConnStatusUI();
+        addLog('── 再接続しました ──', true);
+        sendMsg({type:'hello', username: myUsername});
+        if(game){ sendMsg({type:'requestState'}); } // 対戦中の場合は最新状態を送ってもらう
+      });
+    }catch(e){ scheduleReconnect(); }
+  };
+  if(!peer || peer.destroyed || peer.disconnected){
+    peer = new Peer();
+    peer.on('open', doConnect);
+    peer.on('error', ()=> scheduleReconnect());
+  } else {
+    doConnect();
+  }
+}
+
+function manualReconnect(){
+  clearTimeout(reconnectTimer);
+  reconnectAttempts = 0;
+  attemptReconnectOnce();
+}
+
+function sendMsg(obj){
+  if(conn && conn.open) conn.send(obj);
+}
+
+function handleMessage(msg){
+  if(msg.type==='hello'){
+    opponentUsername = (msg.username||'').trim();
+    updateOnlineBanner();
+    if(game) renderBattle();
+  } else if(msg.type==='deckReady' && netRole==='host'){
+    if(!msg.leaderId || !leaderById(msg.leaderId) || !msg.deckCounts){
+      console.warn('相手から無効なデッキ情報を受信しました。無視します。');
+      return;
+    }
+    guestDeckMsg = {leaderId: msg.leaderId, deckCounts: msg.deckCounts};
+    updateOnlineBanner();
+    tryStartOnlineGame();
+  } else if(msg.type==='action' && netRole==='host'){
+    if(!game || game.over) return;
+    if(game.currentTurnSide!=='enemy') return;
+    if(msg.kind==='play'){ playCard('enemy', msg.handIdx, msg.slotIndex); }
+    else if(msg.kind==='endTurn'){ finishAttackPhase('enemy'); }
+    else if(msg.kind==='stackLeader'){ stackOntoLeader('enemy', msg.handIdx); }
+  } else if(msg.type==='requestState' && netRole==='host'){
+    if(game) sendMsg({type:'state', state: serializeGame(game)});
+  } else if(msg.type==='gameStart' && netRole==='guest'){
+    applyIncomingState(msg.state);
+    goTo('battle');
+  } else if(msg.type==='state' && netRole==='guest'){
+    applyIncomingState(msg.state);
+  }
+}
+
+function updateOnlineBanner(){
+  const banner = document.getElementById('onlineBanner');
+  if(!netRole){ banner.style.display='none'; return; }
+  banner.style.display='flex';
+  const oppName = displayName(opponentUsername, '対戦相手');
+  if(netRole==='host'){
+    banner.innerHTML = `<span>オンライン対戦中（ホスト） vs ${oppName}</span><span>${guestDeckMsg? '相手のデッキ受信済み':'相手のデッキ編成を待っています…'}</span>`;
+  } else {
+    banner.innerHTML = `<span>オンライン対戦中（ゲスト） vs ${oppName}</span><span>相手（ホスト）の準備をお待ちください</span>`;
+  }
+}
+
+function updateConnStatusUI(){
+  const el = document.getElementById('connStatusBanner');
+  if(!el) return;
+  if(!netRole || connStatus==='idle' || connStatus==='connected'){
+    el.style.display='none';
+    return;
+  }
+  el.style.display='flex';
+  el.className = 'conn-status-banner ' + connStatus;
+  if(connStatus==='connecting'){
+    el.innerHTML = `<span>${reconnectAttempts>0? `再接続中…（${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS}回目）` : '接続中…'}</span>`;
+  } else if(connStatus==='lost'){
+    el.innerHTML = `<span>対戦相手との接続が切れました。再接続を試みています…</span>`;
+  } else if(connStatus==='failed'){
+    el.innerHTML = `<span>再接続に失敗しました。</span><button class="ghost" onclick="manualReconnect()">今すぐ再接続</button>`;
+  }
+}
+
+/* ---------------- Deck Builder Rendering ---------------- */
+function renderBuilder(){
+  // リーダー候補は「現在デッキに入っているスタイルカード」から選ぶ（★ボタンはデッキグリッド側にある）
+  const candidateIds = Object.keys(deckCounts).filter(id=>{
+    const c = cardById(id);
+    return c && c.type==='style';
+  });
+  // 選択中のリーダーがデッキから外れていたら選択解除する
+  if(selectedLeaderId && !candidateIds.includes(selectedLeaderId)) selectedLeaderId = null;
+
+  const fb = document.getElementById('filterBar');
+  if(!fb.dataset.built){
+    const opts = [['all','すべて'],['style','スタイル'],['weapon','武器'],['summon','召喚柱'],
+      ...ATTRS.map(a=>[a, ATTR_LABEL[a]])];
+    fb.innerHTML = opts.map(([k,label])=>`<button data-f="${k}" onclick="setFilter('${k}')">${label}</button>`).join('');
+    fb.dataset.built='1';
+  }
+  document.querySelectorAll('#filterBar button').forEach(b=>{
+    b.classList.toggle('on', b.dataset.f===activeFilter);
+  });
+
+  const pool = document.getElementById('poolGrid');
+  pool.innerHTML='';
+  const q = poolSearchQuery.toLowerCase();
+  CARD_POOL.filter(c=>{
+    if(activeFilter!=='all'){
+      if(['style','weapon','summon'].includes(activeFilter)){ if(c.type!==activeFilter) return false; }
+      else if(c.attr!==activeFilter) return false;
+    }
+    if(q){
+      const hay = `${c.name} ${c.styleGroup||''} ${c.bird||''} ${WEAPON_LABEL[c.weaponType]||''}`.toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    return true;
+  }).forEach(c=>{
+    pool.appendChild(makeMiniCardTile(c, deckCounts[c.id]||0, 'pool'));
+  });
+
+  renderDeckGrid();
+  updateDeckSummary();
+  updateOnlineBanner();
+}
+
+/* カード1枚分のタイル（デッキ表示・カード追加リスト共通） */
+function makeMiniCardTile(c, count, mode){
+  const div = document.createElement('div');
+  const maxed = mode==='pool' && count>=3;
+  const isLeader = mode==='deck' && c.type==='style' && selectedLeaderId===c.id;
+  div.className = 'mini-card attr-'+c.attr + (count>0?' in-deck':'') + (maxed?' maxed':'') + (isLeader?' is-leader':'');
+  const statLine = c.type==='weapon' ? `${c.baseAtk}`
+    : c.type==='summon' ? `CP${c.cp}`
+    : `${c.baseAtk}`;
+  div.innerHTML = `
+    ${mode==='pool' && count>0?`<div class="mc-count">×${count}</div>`:''}
+    <span class="attr-pill attr-${c.attr}" style="font-size:8px; padding:1px 5px;">${ATTR_LABEL[c.attr]}</span>
+    <div class="mc-name">${c.name}</div>
+    <div class="mc-sub">${c.type==='style'?'スタイル':c.type==='weapon'?'武器':'召喚柱'}${c.weaponType?'／'+WEAPON_LABEL[c.weaponType]:''}</div>
+    <div class="mc-atk">${statLine}</div>
+  `;
+  div.title = c.desc;
+  if(mode==='pool'){
+    if(!maxed) div.onclick = withLongPressGuard(()=>adjustCount(c.id, 1));
+  } else {
+    // デッキ内のスタイルカードには、リーダーに選ぶための★ボタンを付ける
+    if(c.type==='style'){
+      const starBtn = document.createElement('button');
+      starBtn.type = 'button';
+      starBtn.className = 'mc-leader-star' + (isLeader?' active':'');
+      starBtn.textContent = isLeader ? '★' : '☆';
+      starBtn.title = isLeader ? 'リーダーから外す' : 'このカードをリーダーにする';
+      starBtn.onclick = (e)=>{
+        e.stopPropagation();
+        selectedLeaderId = isLeader ? null : c.id;
+        renderBuilder();
+      };
+      div.appendChild(starBtn);
+    }
+    // 誤タップでデッキから減ってしまわないよう、タイル本体のクリックでは増減しない。
+    // 「−／＋」の専用ステッパーだけで、既にデッキに入っている枚数をその場で調整できるようにする。
+    const stepper = document.createElement('div');
+    stepper.className = 'mc-stepper';
+    const total = totalDeckCount();
+    const canPlus = count<3 && total<50;
+    stepper.innerHTML = `
+      <button type="button" class="mc-step-btn mc-minus">−</button>
+      <span class="mc-step-n">${count}</span>
+      <button type="button" class="mc-step-btn mc-plus"${canPlus?'':' disabled'}>＋</button>
+    `;
+    stepper.querySelector('.mc-minus').onclick = (e)=>{ e.stopPropagation(); adjustCount(c.id, -1); };
+    const plusBtn = stepper.querySelector('.mc-plus');
+    plusBtn.onclick = (e)=>{ e.stopPropagation(); if(!plusBtn.disabled) adjustCount(c.id, 1); };
+    div.appendChild(stepper);
+  }
+  bindLongPress(div, ()=>c, ()=>null);
+  return div;
+}
+
+function renderDeckGrid(){
+  const el = document.getElementById('deckGrid');
+  if(!el) return;
+  el.innerHTML='';
+  const typeOrder = {style:0, weapon:1, summon:2};
+  const entries = Object.entries(deckCounts)
+    .filter(([id,n])=>n>0)
+    .sort(([idA],[idB])=>{
+      const a = cardById(idA), b = cardById(idB);
+      const orderDiff = (typeOrder[a.type]??9) - (typeOrder[b.type]??9);
+      if(orderDiff!==0) return orderDiff;
+      return a.name.localeCompare(b.name, 'ja');
+    });
+  entries.forEach(([id,n])=>{
+    el.appendChild(makeMiniCardTile(cardById(id), n, 'deck'));
+  });
+}
+function setFilter(f){ activeFilter=f; renderBuilder(); }
+
+function adjustCount(id, delta){
+  const cur = deckCounts[id]||0;
+  const next = Math.max(0, Math.min(3, cur+delta));
+  const total = totalDeckCount() - cur + next;
+  if(next>cur && total>50) return;
+  deckCounts[id] = next;
+  if(deckCounts[id]===0) delete deckCounts[id];
+  renderBuilder();
+}
+function totalDeckCount(){ return Object.values(deckCounts).reduce((a,b)=>a+b,0); }
+
+// deckCounts（cardId->枚数）から、スタイル／武器／召喚柱ごとの枚数内訳を集計する
+function deckTypeBreakdown(counts){
+  const result = {style:0, weapon:0, summon:0, total:0};
+  Object.entries(counts).forEach(([id, n])=>{
+    const card = cardById(id);
+    if(!card || !n) return;
+    if(result[card.type]!==undefined) result[card.type]+=n;
+    result.total += n;
+  });
+  return result;
+}
+function deckTypeBreakdownLabel(counts){
+  const b = deckTypeBreakdown(counts);
+  return `スタイル${b.style}・武器${b.weapon}・召喚柱${b.summon}（計${b.total}枚）`;
+}
+
+function updateDeckSummary(){
+  const total = totalDeckCount();
+  document.getElementById('deckCount').textContent = total;
+  const pct = Math.min(100, (total/50)*100);
+  document.getElementById('deckBar').style.width = pct+'%';
+  const validDeck = total>=30 && total<=50 && selectedLeaderId;
+
+  const breakdownEl = document.getElementById('deckBreakdown');
+  if(breakdownEl) breakdownEl.textContent = deckTypeBreakdownLabel(deckCounts);
+
+  const btn = document.getElementById('startBattleBtn');
+  btn.textContent = '保存してデッキ選択へ戻る';
+  btn.disabled = !validDeck;
+}
+function clearDeck(){ deckCounts={}; renderBuilder(); }
+function autoFillDeck(){
+  let total = totalDeckCount();
+  const pool = [...CARD_POOL].sort(()=>Math.random()-0.5);
+  let idx=0;
+  while(total<40 && idx<500){
+    const c = pool[idx % pool.length]; idx++;
+    const cur = deckCounts[c.id]||0;
+    if(cur<3){ deckCounts[c.id]=cur+1; total++; }
+  }
+  if(!selectedLeaderId){
+    const styleIds = Object.keys(deckCounts).filter(id=>cardById(id).type==='style');
+    if(styleIds.length) selectedLeaderId = styleIds[Math.floor(Math.random()*styleIds.length)];
+  }
+  renderBuilder();
+}
+
+/* ---------------- Saved deck slots (localStorage) ---------------- */
+const DECK_SLOT_COUNT = 2;
+const DECK_SLOTS_KEY = 'twcard_deck_slots';
+
+function loadDeckSlots(){
+  try{
+    const raw = localStorage.getItem(DECK_SLOTS_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    while(arr.length < DECK_SLOT_COUNT) arr.push(null);
+    return arr;
+  }catch(e){ return new Array(DECK_SLOT_COUNT).fill(null); }
+}
+function saveDeckSlotsToStorage(slots){
+  try{ localStorage.setItem(DECK_SLOTS_KEY, JSON.stringify(slots)); }catch(e){}
+}
+
+function saveCurrentDeckToSlot(idx){
+  const total = totalDeckCount();
+  if(!selectedLeaderId || total<30 || total>50){
+    alert('リーダーを選び、30〜50枚のデッキを組んでから保存してください。');
+    return false;
+  }
+  const slots = loadDeckSlots();
+  const leader = leaderById(selectedLeaderId);
+  slots[idx] = {
+    leaderId: selectedLeaderId,
+    deckCounts: {...deckCounts},
+    leaderName: leader.name,
+    total,
+    savedAt: Date.now()
+  };
+  saveDeckSlotsToStorage(slots);
+  return true;
+}
+function deleteDeckSlot(idx){
+  if(!confirm(`デッキ${idx+1}を削除します。よろしいですか？`)) return;
+  const slots = loadDeckSlots();
+  slots[idx] = null;
+  saveDeckSlotsToStorage(slots);
+  renderDeckSelectScreen();
+}
+
+/* ---------------- Deck select screen ---------------- */
+function renderDeckSelectScreen(){
+  const el = document.getElementById('deckSelectList');
+  if(!el) return;
+  const slots = loadDeckSlots();
+  el.innerHTML = slots.map((slot, idx)=>{
+    if(!slot){
+      return `<div class="deckselect-row">
+        <div class="dsl-info">
+          <div class="dsl-name">デッキ${idx+1}：未作成</div>
+          <div class="dsl-meta">「編集」から新しくデッキを組んでください</div>
+        </div>
+        <div class="dsl-btns">
+          <button class="ghost" onclick="importDeckToSlot(${idx})">コードから読込</button>
+          <button class="primary" onclick="editDeckSlot(${idx})">編集</button>
+        </div>
+      </div>`;
+    }
+    const date = new Date(slot.savedAt);
+    const dateStr = `${date.getMonth()+1}/${date.getDate()} ${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`;
+    const isOnlineWaiting = deckSelectPurpose==='online' && selectedOnlineDeckIdx===idx &&
+      ((netRole==='host' && hostOwnReady) || (netRole==='guest' && guestSubmitted));
+    const chooseBtnHtml = isOnlineWaiting
+      ? `<button class="primary waiting-btn" disabled>待機中…</button>`
+      : `<button class="primary" onclick="chooseDeckSlot(${idx})">選択</button>`;
+    return `<div class="deckselect-row">
+      <div class="dsl-info">
+        <div class="dsl-name">デッキ${idx+1}：${slot.leaderName}</div>
+        <div class="dsl-meta">${slot.total}枚・${dateStr}</div>
+      </div>
+      <div class="dsl-breakdown">${deckTypeBreakdownLabel(slot.deckCounts||{})}</div>
+      <div class="dsl-btns">
+        <button class="ghost" onclick="editDeckSlot(${idx})">編集</button>
+        <button class="ghost" onclick="exportDeckSlot(${idx})">コピー</button>
+        <button class="ghost" onclick="importDeckToSlot(${idx})">読込</button>
+        <button class="ghost" onclick="deleteDeckSlot(${idx})">削除</button>
+        ${chooseBtnHtml}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ---------------- デッキの書き出し／読み込み（他の端末・ブラウザへの共有用） ----------------
+   リーダー・各カードを「CARD_POOL配列内でのインデックス」に変換し、
+   [リーダーのカード番号(2桁,36進)] + [カード番号(2桁,36進) + 枚数(1桁)]×N を並べただけの短い文字列にする。
+   例: "3a51b02..." のような形。JSONやbase64を使わないので、同じ内容でも大幅に短くなる。 */
+function encodeDeck(leaderId, deckCounts){
+  const leaderIdx = CARD_INDEX_BY_ID[leaderId];
+  if(leaderIdx==null) throw new Error('invalid leader');
+  let out = leaderIdx.toString(36).padStart(2,'0');
+  Object.entries(deckCounts).forEach(([id,n])=>{
+    const idx = CARD_INDEX_BY_ID[id];
+    if(idx==null) return;
+    out += idx.toString(36).padStart(2,'0') + n;
+  });
+  return out;
+}
+function decodeDeck(code){
+  code = (code||'').trim().toLowerCase();
+  if(!code || code.length<2) throw new Error('empty code');
+  const leaderIdx = parseInt(code.slice(0,2), 36);
+  const leaderCard = CARD_POOL[leaderIdx];
+  if(!leaderCard || leaderCard.type!=='style') throw new Error('invalid leader');
+  const rest = code.slice(2);
+  if(rest.length===0 || rest.length%3!==0) throw new Error('invalid length');
+  const deckCounts = {};
+  let total = 0;
+  for(let i=0;i<rest.length;i+=3){
+    const idx = parseInt(rest.slice(i,i+2), 36);
+    const n = parseInt(rest.slice(i+2,i+3), 10);
+    const card = CARD_POOL[idx];
+    if(!card || !Number.isInteger(n) || n<1 || n>3) throw new Error('invalid entry');
+    deckCounts[card.id] = n;
+    total += n;
+  }
+  if(total<30 || total>50) throw new Error('invalid deck size: '+total);
+  return {leaderId:leaderCard.id, deckCounts, total};
+}
+
+function exportDeckSlot(idx){
+  const slots = loadDeckSlots();
+  const slot = slots[idx];
+  if(!slot) return;
+  const code = encodeDeck(slot.leaderId, slot.deckCounts);
+  showShareModal('export', code, idx);
+}
+function importDeckToSlot(idx){
+  showShareModal('import', '', idx);
+}
+
+function confirmImportDeck(idx){
+  const ta = document.getElementById('shareModalTextarea');
+  const code = ta.value.trim();
+  if(!code) return;
+  try{
+    const {leaderId, deckCounts, total} = decodeDeck(code);
+    const leader = leaderById(leaderId);
+    const slots = loadDeckSlots();
+    slots[idx] = { leaderId, deckCounts, leaderName: leader.name, total, savedAt: Date.now() };
+    saveDeckSlotsToStorage(slots);
+    hideShareModal();
+    renderDeckSelectScreen();
+  }catch(e){
+    document.getElementById('shareModalError').textContent = 'コードを読み取れませんでした。コピーした内容を確認してください。';
+  }
+}
+
+function showShareModal(mode, code, idx){
+  const overlay = document.getElementById('shareModalOverlay');
+  const title = document.getElementById('shareModalTitle');
+  const desc = document.getElementById('shareModalDesc');
+  const ta = document.getElementById('shareModalTextarea');
+  const copyBtn = document.getElementById('shareModalCopyBtn');
+  const importBtn = document.getElementById('shareModalImportBtn');
+  document.getElementById('shareModalError').textContent = '';
+
+  if(mode==='export'){
+    title.textContent = `デッキ${idx+1}のコード`;
+    desc.textContent = 'このコードを丸ごとコピーして、Discordなどで共有してください。相手はこのコードを「読込」から貼り付けると同じデッキを使えます。';
+    ta.value = code;
+    ta.readOnly = true;
+    copyBtn.style.display = 'block';
+    importBtn.style.display = 'none';
+    copyBtn.onclick = ()=>copyShareModalCode();
+  } else {
+    title.textContent = `デッキ${idx+1}へ読み込む`;
+    desc.textContent = '共有されたコードをここに貼り付けて「読み込む」を押してください。このスロットの内容が上書きされます。';
+    ta.value = '';
+    ta.readOnly = false;
+    copyBtn.style.display = 'none';
+    importBtn.style.display = 'block';
+    importBtn.onclick = ()=>confirmImportDeck(idx);
+  }
+  overlay.classList.add('show');
+}
+function hideShareModal(){
+  document.getElementById('shareModalOverlay').classList.remove('show');
+}
+function copyShareModalCode(){
+  const ta = document.getElementById('shareModalTextarea');
+  ta.select();
+  const btn = document.getElementById('shareModalCopyBtn');
+  const original = 'コードをコピー';
+  const done = ()=>{ btn.textContent = 'コピーしました！'; setTimeout(()=>{ btn.textContent = original; }, 1500); };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(ta.value).then(done).catch(()=>fallbackCopy(ta.value, done));
+  } else {
+    fallbackCopy(ta.value, done);
+  }
+}
+
+function editDeckSlot(idx){
+  editingSlotIndex = idx;
+  const slots = loadDeckSlots();
+  const slot = slots[idx];
+  if(slot){
+    selectedLeaderId = slot.leaderId;
+    deckCounts = {...slot.deckCounts};
+  } else {
+    selectedLeaderId = null;
+    deckCounts = {};
+  }
+  goTo('build');
+  const titleEl = document.getElementById('buildScreenTitle');
+  if(titleEl) titleEl.textContent = `デッキ${idx+1}を編集中`;
+}
+
+function saveEditAndReturn(){
+  if(editingSlotIndex==null) editingSlotIndex = 0;
+  const ok = saveCurrentDeckToSlot(editingSlotIndex);
+  if(!ok) return;
+  goTo('deckselect');
+}
+
+function chooseDeckSlot(idx){
+  const slots = loadDeckSlots();
+  const slot = slots[idx];
+  if(!slot) return;
+  selectedLeaderId = slot.leaderId;
+  deckCounts = {...slot.deckCounts};
+  if(deckSelectPurpose==='online'){
+    selectedOnlineDeckIdx = idx;
+    onStartBattleClicked();
+    renderDeckSelectScreen();
+  } else {
+    startBattle();
+  }
+}
+
+/* ---------------- Build a runtime deck array from counts ---------------- */
+function buildDeckArray(counts){
+  const arr=[];
+  Object.entries(counts).forEach(([id,n])=>{
+    for(let i=0;i<n;i++) arr.push(cardById(id));
+  });
+  return shuffle(arr);
+}
+function shuffle(a){
+  a = [...a];
+  for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+
+/* ---------------- AI deck (random valid deck) ---------------- */
+function randomAIDeck(){
+  const counts={};
+  let total=0;
+  const pool=[...CARD_POOL].sort(()=>Math.random()-0.5);
+  let idx=0;
+  const target = 30 + Math.floor(Math.random()*11);
+  while(total<target && idx<1000){
+    const c=pool[idx%pool.length]; idx++;
+    const cur=counts[c.id]||0;
+    if(cur<3){ counts[c.id]=cur+1; total++; }
+  }
+  const styleIds = Object.keys(counts).filter(id=>cardById(id).type==='style');
+  const leader = leaderById(styleIds[Math.floor(Math.random()*styleIds.length)]);
+  return {leader, deck: buildDeckArray(counts)};
+}
+
+/* =====================================================================
+   BATTLE ENGINE
+===================================================================== */
+// リーダーの最大HPを計算する（火属性の固定リーダースキルのみ反映。重ねがけではHP上限は増えない）
+function computeLeaderMaxHp(leader){
+  return leader.baseHp + (leader.leaderSkill==='fire' ? 1500 : 0);
+}
+
+function newPlayerState(leader, deckArr){
+  const maxHp = computeLeaderMaxHp(leader);
+  return {
+    leader,
+    hp: maxHp, maxHp: maxHp,
+    deck: deckArr, graveyard: [], hand: [],
+    style: [null,null,null], weapon: [null,null,null],
+    cpMax: CP_MAX, cp: CP_MAX,
+    pendingCpDown: 0,
+    disableNext: null, // {slotType, index} set by opponent's summon effect
+    attrOverride: null, // {value, expire:'immediate'|'casterNextTurn', casterSide} 召喚柱による属性上書き
+    nextTurnExtraDraw: 0,   // 祭儀型セントホリデーの重ねがけ効果（次ターンドロー+2）
+    nextTurnExtraCp: 0,     // 真夏型スウィムドレス等の重ねがけ効果（次ターンCP+1）
+    cpBonusGrantedThisTurn: false // 「次のターンCP+1」系は1ターンに1度だけ
+  };
+}
+
+function drawTo(p, n){
+  // wikiルール: ターン開始時に前ターンの残り手札は墓地送りとなり、新たに5枚配られる
+  p.graveyard.push(...p.hand);
+  p.hand = [];
+  while(p.hand.length < n){
+    if(p.deck.length===0){
+      if(p.graveyard.length===0) break;
+      p.deck = shuffle(p.graveyard);
+      p.graveyard = [];
+    }
+    p.hand.push(p.deck.shift());
+  }
+}
+
+// 手札を捨てずに追加でn枚引く（スタイルスキルの「デッキから◯枚引く」効果用）
+function drawExtra(p, n){
+  for(let i=0;i<n;i++){
+    if(p.deck.length===0){
+      if(p.graveyard.length===0) break;
+      p.deck = shuffle(p.graveyard);
+      p.graveyard = [];
+    }
+    p.hand.push(p.deck.shift());
+  }
+}
+
+// デッキ→捨て札の順で条件に合う最初の1枚を探して手札に加える
+function drawFirstMatchFromAny(p, predicate){
+  let idx = p.deck.findIndex(predicate);
+  if(idx>=0){ p.hand.push(p.deck.splice(idx,1)[0]); return true; }
+  idx = p.graveyard.findIndex(predicate);
+  if(idx>=0){ p.hand.push(p.graveyard.splice(idx,1)[0]); return true; }
+  return false;
+}
+
+function hasValidDeckSelected(){
+  const total = totalDeckCount();
+  return !!selectedLeaderId && total>=30 && total<=50;
+}
+
+function onStartBattleClicked(){
+  if(!hasValidDeckSelected()){
+    console.warn('デッキが未選択のため対戦準備をスキップしました。');
+    return;
+  }
+  if(netRole==='host'){
+    hostOwnReady = true;
+    tryStartOnlineGame();
+  } else if(netRole==='guest'){
+    sendMsg({type:'deckReady', leaderId: selectedLeaderId, deckCounts: {...deckCounts}});
+    guestSubmitted = true;
+  } else {
+    startBattle();
+  }
+}
+
+function initGame(leaderMe, deckMe, leaderEnemy, deckEnemy, mode){
+  lastHp = {me:null, enemy:null};
+  game = {
+    turn: 1,
+    firstTurnPlayer: true,
+    mode,
+    currentTurnSide: 'me',
+    winnerSide: null,
+    me: newPlayerState(leaderMe, deckMe),
+    enemy: newPlayerState(leaderEnemy, deckEnemy),
+    playsUsedThisTurn: 0,
+    log: [],
+    over: false
+  };
+  if(leaderMe.leaderSkill==='water') game.me.cpMax += 1;
+  if(leaderEnemy.leaderSkill==='water') game.enemy.cpMax += 1;
+  drawTo(game.me, 5 + (leaderMe.leaderSkill==='volt'?1:0));
+  drawTo(game.enemy, 5 + (leaderEnemy.leaderSkill==='volt'?1:0));
+  game.me.cp = game.me.cpMax;
+  game.enemy.cp = game.enemy.cpMax;
+  addLog(`── 対戦開始：${leaderMe.name} VS ${leaderEnemy.name} ──`, true);
+}
+
+function tryStartOnlineGame(){
+  if(netRole!=='host' || !hostOwnReady || !guestDeckMsg) return;
+  const hostLeader = leaderById(selectedLeaderId);
+  const hostDeck = buildDeckArray(deckCounts);
+  const guestLeader = leaderById(guestDeckMsg.leaderId);
+  const guestDeck = buildDeckArray(guestDeckMsg.deckCounts);
+  initGame(hostLeader, hostDeck, guestLeader, guestDeck, 'online');
+  sendMsg({type:'gameStart', state: serializeGame(game)});
+  goTo('battle');
+  renderBattle();
+}
+
+function startBattle(){
+  lastHp = {me:null, enemy:null};
+  const leader = leaderById(selectedLeaderId);
+  const deckArr = buildDeckArray(deckCounts);
+  const ai = randomAIDeck();
+
+  game = {
+    turn: 1,
+    firstTurnPlayer: true, // player goes first, no attack on their very first turn
+    mode: 'ai',
+    currentTurnSide: 'me',
+    winnerSide: null,
+    me: newPlayerState(leader, deckArr),
+    enemy: newPlayerState(ai.leader, ai.deck),
+    playsUsedThisTurn: 0,
+    log: [],
+    over: false
+  };
+
+  if(leader.leaderSkill==='water') game.me.cpMax += 1;
+  if(ai.leader.leaderSkill==='water') game.enemy.cpMax += 1;
+
+  drawTo(game.me, 5 + (leader.leaderSkill==='volt'?1:0));
+  drawTo(game.enemy, 5 + (ai.leader.leaderSkill==='volt'?1:0));
+  game.me.cp = game.me.cpMax;
+  game.enemy.cp = game.enemy.cpMax;
+
+  addLog(`── 対戦開始：${leader.name} VS ${ai.leader.name} ──`, true);
+  goTo('battle');
+  renderBattle();
+}
+
+function addLog(text, isMark){
+  game.log.push({text, isMark});
+  const panel = document.getElementById('logPanel');
+  if(!panel) return;
+  const div = document.createElement('div');
+  if(isMark) div.innerHTML = `<span class="turn-mark">${text}</span>`;
+  else div.textContent = text;
+  panel.appendChild(div);
+  panel.scrollTop = panel.scrollHeight;
+}
+
+/* ---- attribute helpers ---- */
+function dominantAttr(p){
+  if(p.attrOverride) return p.attrOverride.value; // 召喚柱による属性上書き中はこちらを優先
+  const counts={};
+  [...p.style, ...p.weapon].forEach(c=>{ if(c) counts[c.card.attr]=(counts[c.card.attr]||0)+1; });
+  let best=null, bestN=0;
+  Object.entries(counts).forEach(([a,n])=>{ if(n>bestN){best=a; bestN=n;} });
+  return best;
+}
+function attrMultiplier(myAttr, enemyAttr, leaderSkill){
+  if(!myAttr || !enemyAttr) return 1;
+  let mult = 1;
+  if(ATTR_ADV[myAttr]===enemyAttr) mult = 1.5;
+  if(leaderSkill==='light' && mult>1) mult += 0.1;
+  return mult;
+}
+
+/* ---- ATK calculation ----
+   武器×スタイルの組み合わせボーナス：同じ枠のスタイルと武器が
+   同属性 or 同系統の場合にATKが上昇する（攻略Wikiの「特定の組み合わせが
+   成立するとATKボーナスが発動する」の記述を再現）。 */
+/* ---- ATK calculation ----
+   スタイルカードの常時ボーナスは「場にある間、盤面全体の武器カードに対して」
+   適用される（攻略Wiki／提供データの「このカードが場にある限り、～のATKを
+   +◯◯する」という文言に準拠。同一スロットのペアだけに限定されない）。
+   - weaponTypeBoost（得意武器種）：そのスタイルの武器種と同じ武器カードに+20（スタイル枚数分だけ加算、対象は武器カードのみ）
+   - attrBoost（同じ属性）：そのスタイルと同じ属性のカード全て（スタイル・武器問わず）に+10（スタイル枚数分だけ加算） */
+function calcSlotAtk(p, area, i){
+  const slot = p[area][i];
+  if(!slot) return 0;
+  const stackMult = 1 + 0.5*(slot.count-1);
+  let atk = slot.card.baseAtk * stackMult;
+
+  // 個別カードのスキルによるオーラ（実データ由来。場のどこにあっても対象条件を満たせば効く）
+  p.style.forEach(styleSlot=>{
+    if(!styleSlot) return;
+    const eff = styleSlot.card.effect;
+    if(!eff) return;
+    if(eff.kind==='weaponTypeBoost' && area==='weapon' && slot.card.weaponType===styleSlot.card.weaponType){
+      atk += eff.amount * styleSlot.count;
+    } else if(eff.kind==='attrBoost' && slot.card.attr===styleSlot.card.attr){
+      atk += eff.amount * styleSlot.count;
+    }
+  });
+
+  // 同じ列（スタイル枠と武器枠のペア）のコンボボーナス：属性一致+10%、得意武器種一致+20%
+  const partnerArea = area==='weapon' ? 'style' : 'weapon';
+  const partner = p[partnerArea][i];
+  if(partner){
+    let comboPct = 0;
+    if(partner.card.attr===slot.card.attr) comboPct += 0.10;
+    if(partner.card.weaponType && slot.card.weaponType && partner.card.weaponType===slot.card.weaponType) comboPct += 0.20;
+    if(comboPct>0) atk *= (1+comboPct);
+  }
+
+  return Math.round(atk);
+}
+function calcWeaponSlotAtk(p, i){ return calcSlotAtk(p, 'weapon', i); }
+function calcStyleSlotAtk(p, i){ return calcSlotAtk(p, 'style', i); }
+
+function calcFieldAtk(p){
+  let total = 0;
+  p.weapon.forEach((slot,i)=>{ if(slot) total += calcWeaponSlotAtk(p,i); });
+  p.style.forEach((slot,i)=>{ if(slot) total += calcStyleSlotAtk(p,i); });
+  return Math.round(total + (p.summonAtkBonus||0));
+}
+
+/* ---------------- Rendering battle ----------------
+   netRole==='guest' の場合、game.me はホスト側を表す絶対値なので、
+   画面表示は mySide()/enemySideOf() で自分から見た側に読み替える。 */
+function renderBattle(){
+  const me = game[mySide()], en = game[enemySideOf()];
+  document.getElementById('myWhoLabel').textContent = netRole ? displayName(myUsername, '自分') : '自分';
+  document.getElementById('enemyWhoLabel').textContent = netRole ? displayName(opponentUsername, '対戦相手') : '相手';
+
+  // HPが前回より減っていたら攻撃演出（HPバーのフラッシュ＋シェイク＋中央の大きなダメージ表示）を出す
+  if(lastHp.me!=null && me.hp < lastHp.me){
+    const dmg = lastHp.me - me.hp;
+    triggerHitEffect('myHpRow','myHpBarWrap', dmg);
+    showAttackBurst(dmg, true);
+  }
+  if(lastHp.enemy!=null && en.hp < lastHp.enemy){
+    const dmg = lastHp.enemy - en.hp;
+    triggerHitEffect('enemyHpRow','enemyHpBarWrap', dmg);
+    showAttackBurst(dmg, false);
+  }
+  lastHp.me = me.hp; lastHp.enemy = en.hp;
+
+  document.getElementById('myHpNum').textContent = `${Math.max(0,me.hp)} / ${me.maxHp}`;
+  document.getElementById('enemyHpNum').textContent = `${Math.max(0,en.hp)} / ${en.maxHp}`;
+  document.getElementById('myHpBar').style.width = Math.min(100, Math.max(0,(me.hp/me.maxHp*100)))+'%';
+  document.getElementById('enemyHpBar').style.width = Math.min(100, Math.max(0,(en.hp/en.maxHp*100)))+'%';
+
+  const myAttr = dominantAttr(me), enAttr = dominantAttr(en);
+  document.getElementById('myAttrTag').textContent = '属性: '+(myAttr?ATTR_LABEL[myAttr]:'-');
+  document.getElementById('myAttrTag').className = 'attr-pill attrnow'+(myAttr?(' attr-'+myAttr):'');
+  document.getElementById('enemyAttrTag').textContent = '属性: '+(enAttr?ATTR_LABEL[enAttr]:'-');
+  document.getElementById('enemyAttrTag').className = 'attr-pill attrnow'+(enAttr?(' attr-'+enAttr):'');
+
+  const myTurnNow = isMyTurn();
+  const myFieldPanel = document.getElementById('myFieldPanel');
+  const enemyFieldPanel = document.getElementById('enemyFieldPanel');
+  if(myFieldPanel) myFieldPanel.classList.toggle('active-turn', myTurnNow);
+  if(enemyFieldPanel) enemyFieldPanel.classList.toggle('active-turn', !myTurnNow);
+
+  document.getElementById('myAtkTotal').textContent = calcFieldAtk(me).toLocaleString();
+  document.getElementById('enemyAtkTotal').textContent = calcFieldAtk(en).toLocaleString();
+
+  renderLeaderBox('myLeaderBox', me, true);
+  renderLeaderBox('enemyLeaderBox', en, false);
+
+  renderSlots('myStyleSlots', me.style, 'style', 'me', me);
+  renderSlots('myWeaponSlots', me.weapon, 'weapon', 'me', me);
+  renderSlots('enemyStyleSlots', en.style, 'style', null, en);
+  renderSlots('enemyWeaponSlots', en.weapon, 'weapon', null, en);
+
+  renderHand();
+
+  document.getElementById('playsLeft').textContent = Math.max(0, MAX_PLAYS_PER_TURN - game.playsUsedThisTurn);
+  const cpPips = document.getElementById('cpPips');
+  cpPips.innerHTML='';
+  for(let i=0;i<me.cpMax;i++){
+    const d=document.createElement('div');
+    d.className='pip'+(i<me.cp?' on':'');
+    cpPips.appendChild(d);
+  }
+  const myTurn = isMyTurn();
+  document.getElementById('turnLabel').textContent = `ターン ${game.turn} / ${myTurn ? 'あなたの番' : (game.mode==='online' ? '相手の番（お待ちください）' : '相手の番')}`;
+  const endBtn = document.getElementById('endTurnBtn');
+  if(endBtn) endBtn.disabled = !myTurn || game.over;
+
+  // オンライン対戦時、ホストは状態変化のたびにゲストへ同期する
+  if(netRole==='host' && game.mode==='online' && conn && conn.open){
+    sendMsg({type:'state', state: serializeGame(game)});
+  }
+}
+
+/* ---------------- Long-press card detail ---------------- */
+let longPressTimer = null;
+let longPressFired = false;
+
+function bindLongPress(el, getCard, getLiveAtk){
+  let startX=0, startY=0;
+  const LONG_PRESS_MS = 450;
+  const MOVE_TOLERANCE = 10;
+  const start = (e)=>{
+    const pt = e.touches ? e.touches[0] : e;
+    startX = pt.clientX; startY = pt.clientY;
+    clearTimeout(longPressTimer);
+    longPressTimer = setTimeout(()=>{
+      longPressFired = true;
+      const card = getCard();
+      if(card) showCardDetail(card, getLiveAtk ? getLiveAtk() : null);
+    }, LONG_PRESS_MS);
+  };
+  const move = (e)=>{
+    const pt = e.touches ? e.touches[0] : e;
+    if(Math.abs(pt.clientX-startX)>MOVE_TOLERANCE || Math.abs(pt.clientY-startY)>MOVE_TOLERANCE) clearTimeout(longPressTimer);
+  };
+  const cancel = ()=>{ clearTimeout(longPressTimer); };
+  el.addEventListener('touchstart', start, {passive:true});
+  el.addEventListener('touchmove', move, {passive:true});
+  el.addEventListener('touchend', cancel);
+  el.addEventListener('touchcancel', cancel);
+  el.addEventListener('mousedown', start);
+  el.addEventListener('mousemove', move);
+  el.addEventListener('mouseup', cancel);
+  el.addEventListener('mouseleave', cancel);
+}
+
+// クリック/タップ用のハンドラをラップし、直前が長押し発火だった場合は通常動作を抑止する
+function withLongPressGuard(fn){
+  return (e)=>{
+    if(longPressFired){ longPressFired=false; return; }
+    fn(e);
+  };
+}
+
+function showCardDetail(card, liveAtk){
+  document.getElementById('cdAttr').textContent = ATTR_LABEL[card.attr]||'-';
+  document.getElementById('cdAttr').className = 'attr-pill attr-'+card.attr;
+  document.getElementById('cdType').textContent = card.type==='style'?'スタイル':card.type==='weapon'?'武器':card.type==='leader'?'リーダー':'召喚柱';
+  document.getElementById('cdName').textContent = card.name;
+
+  const stats = [];
+  if(card.type==='style' || card.type==='weapon'){
+    const atkVal = (liveAtk!=null) ? liveAtk : card.baseAtk;
+    stats.push(`<span><span class="cd-stat-label">ATK</span>${atkVal}</span>`);
+  }
+  if(card.weaponType){
+    stats.push(`<span><span class="cd-stat-label">得意武器種</span>${WEAPON_ICON[card.weaponType]} ${WEAPON_LABEL[card.weaponType]}</span>`);
+  }
+  if(card.cp!=null){
+    stats.push(`<span><span class="cd-stat-label">CP</span>${card.cp}</span>`);
+  }
+  if(card.baseHp!=null){
+    stats.push(`<span><span class="cd-stat-label">HP</span>${card.baseHp.toLocaleString()}</span>`);
+  }
+  document.getElementById('cdStats').innerHTML = stats.join('');
+  document.getElementById('cdDesc').textContent = card.desc || '';
+
+  document.getElementById('cardDetailOverlay').classList.add('show');
+}
+function hideCardDetail(){
+  document.getElementById('cardDetailOverlay').classList.remove('show');
+}
+
+function renderLeaderBox(containerId, playerState, isOwn){
+  const el = document.getElementById(containerId);
+  if(!el) return;
+  const leader = playerState.leader;
+  el.innerHTML='';
+  const inner = document.createElement('div');
+  inner.style.cssText = 'display:flex; flex-direction:column; align-items:center; gap:4px; width:100%; position:relative;';
+
+  const stackCount = leader.leaderStackCount||1;
+
+  // 手札で同じカードを選択中なら、リーダーへ重ねる操作を選べるようにする
+  let selectable = false;
+  if(isOwn && pendingHandIdx!=null && isMyTurn()){
+    const me = game[mySide()];
+    const pendingCard = me.hand[pendingHandIdx];
+    if(pendingCard && pendingCard.id===leader.cardId && stackCount<3) selectable = true;
+  }
+
+  inner.innerHTML = `
+    <span class="attr-pill attr-${leader.attr}" style="font-size:8px; padding:1px 5px;">${ATTR_LABEL[leader.attr]}</span>
+    <div class="lb-tag">リーダー</div>
+    <div class="lb-name">${leader.name}</div>
+    <div class="lb-hp">HP ${playerState.maxHp.toLocaleString()}</div>
+    ${stackCount>1?`<div class="stack">×${stackCount}</div>`:''}
+  `;
+  inner.title = selectable ? 'クリックしてリーダーに重ねる' : leader.desc;
+  if(selectable){
+    el.classList.add('selectable');
+    inner.onclick = withLongPressGuard(()=>requestStackLeader(pendingHandIdx));
+  } else {
+    el.classList.remove('selectable');
+  }
+  bindLongPress(inner, ()=>leader, ()=>null);
+  el.appendChild(inner);
+}
+
+function renderSlots(containerId, slots, kind, isOwn, playerState){
+  const el = document.getElementById(containerId);
+  el.innerHTML='';
+  const me = isOwn ? game[mySide()] : null;
+  const pendingCard = (isOwn && pendingHandIdx!=null && me) ? me.hand[pendingHandIdx] : null;
+  const selectableBase = !!pendingCard && pendingCard.type===kind && isMyTurn();
+  // 同キャラクター（トリ）の別スタイルが既に場にある場合、そのスロットにしか出せない（入れ替え強制）
+  const forcedSlotIndex = (selectableBase && kind==='style') ? findConflictingBirdSlot(slots, pendingCard) : -1;
+
+  slots.forEach((s, idx)=>{
+    const div = document.createElement('div');
+    const selectable = selectableBase && (forcedSlotIndex<0 || forcedSlotIndex===idx);
+    div.className='slot'+(s?' filled':'')+(selectable?' selectable':'');
+    if(s){
+      div.title = kind==='style' ? s.card.desc : '';
+      const liveAtk = calcSlotAtk(playerState, kind, idx);
+      div.innerHTML = `<span class="attr-pill attr-${s.card.attr}">${ATTR_LABEL[s.card.attr]}</span>
+        <div class="sname">${s.card.name}</div>
+        ${kind==='style' && s.card.weaponType ? `<div class="satk-icon">${WEAPON_ICON[s.card.weaponType]} ${WEAPON_LABEL[s.card.weaponType]}</div>` : ''}
+        <div class="satk">${liveAtk}</div>
+        ${s.count>1?`<div class="stack">×${s.count}</div>`:''}`;
+    } else {
+      div.textContent = kind==='style' ? 'スタイル枠' : '武器枠';
+    }
+    if(selectable){
+      div.title = forcedSlotIndex===idx ? `同キャラクター（${s.card.bird}）がいるため、ここに入れ替わります`
+        : (s ? 'クリックしてここに出す（既存のカードと入れ替わります）' : 'クリックしてここに出す');
+      div.onclick = withLongPressGuard(()=>requestPlayCard(pendingHandIdx, idx));
+    }
+    if(s){
+      bindLongPress(div, ()=>s.card, ()=>calcSlotAtk(playerState, kind, idx));
+    }
+    el.appendChild(div);
+  });
+}
+
+function renderHand(){
+  const el = document.getElementById('handCards');
+  el.innerHTML='';
+  const me = game[mySide()];
+  const playsLeft = MAX_PLAYS_PER_TURN - game.playsUsedThisTurn;
+  const myTurn = isMyTurn();
+  if(pendingHandIdx!=null && (pendingHandIdx>=me.hand.length || !myTurn)) pendingHandIdx = null;
+  me.hand.forEach((c, idx)=>{
+    const canAffordCp = me.cp >= c.cp;
+    const canPlayCount = playsLeft > 0;
+    const sameBirdAsLeader = c.type==='style' && me.leader.bird && c.bird===me.leader.bird && c.id!==me.leader.cardId;
+    const disabled = !canAffordCp || !canPlayCount || !myTurn || game.over || sameBirdAsLeader;
+    const div = document.createElement('div');
+    div.className='hcard'+(disabled?' disabled':'')+(pendingHandIdx===idx?' selected':'');
+    if(c.type==='style'){
+      div.title = sameBirdAsLeader ? `リーダーと同じキャラクター（${c.bird}）のため場に出せません` : c.desc;
+      div.innerHTML = `<span class="attr-pill attr-${c.attr}">${ATTR_LABEL[c.attr]}</span><span class="tcp">CP${c.cp}</span>
+        <div class="tname">${c.name}</div>
+        ${c.weaponType?`<div class="tweapon-icon" title="得意武器種：${WEAPON_LABEL[c.weaponType]}">${WEAPON_ICON[c.weaponType]} ${WEAPON_LABEL[c.weaponType]}</div>`:''}
+        <div class="tatk">${c.baseAtk}</div>`;
+    } else {
+      div.innerHTML = `<span class="attr-pill attr-${c.attr}">${ATTR_LABEL[c.attr]}</span><span class="tcp">CP${c.cp}</span>
+        <div class="tname">${c.name}</div>
+        ${c.type==='weapon' ? `<div class="tatk">${c.baseAtk}</div>` : `<div class="tdesc">${c.desc}</div>`}`;
+    }
+    if(!disabled){
+      if(c.type==='summon'){
+        div.onclick = withLongPressGuard(()=>requestPlayCard(idx));
+      } else {
+        div.onclick = withLongPressGuard(()=>{ pendingHandIdx = (pendingHandIdx===idx) ? null : idx; renderBattle(); });
+      }
+    }
+    bindLongPress(div, ()=>c, ()=>(c.type==='weapon'||c.type==='style') ? c.baseAtk : null);
+    el.appendChild(div);
+  });
+  const hint = document.getElementById('slotHint');
+  if(hint) hint.style.display = (pendingHandIdx!=null) ? 'block' : 'none';
+}
+
+/* ---------------- Playing cards ---------------- */
+// スタイルカードを場に出した瞬間に発動する単発効果（実データのスキル文言に対応）
+function applyStyleOnPlayEffect(p, c, wasAlreadyOnField, who){
+  const eff = c.effect;
+  switch(eff.kind){
+    case 'draw2':
+      drawExtra(p, 2);
+      addLog(`→ ${actorLabel(who)}はデッキから2枚引いた。`);
+      break;
+    case 'drawStyleFromAny': {
+      const found = drawFirstMatchFromAny(p, card=>card.type==='style');
+      addLog(`→ ${actorLabel(who)}は${found?'デッキ／捨て札からスタイルカードを1枚引いた。':'引けるスタイルカードがなかった。'}`);
+      break;
+    }
+    case 'drawSameAttrFromAny': {
+      const found = drawFirstMatchFromAny(p, card=>card.attr===c.attr);
+      addLog(`→ ${actorLabel(who)}は${found?`デッキ／捨て札から同属性(${ATTR_LABEL[c.attr]})のカードを1枚引いた。`:'条件に合うカードがなかった。'}`);
+      break;
+    }
+    case 'heal': {
+      const before = p.hp;
+      p.hp = p.hp + eff.heal; // カード効果の回復は最大HPを超えてよい
+      addLog(`→ ${actorLabel(who)}のHPが${p.hp-before}回復した。`);
+      break;
+    }
+    case 'heal300CondDraw2': {
+      const before = p.hp;
+      p.hp = p.hp + eff.heal; // カード効果の回復は最大HPを超えてよい
+      addLog(`→ ${actorLabel(who)}のHPが${p.hp-before}回復した。`);
+      if(wasAlreadyOnField){
+        p.nextTurnExtraDraw = (p.nextTurnExtraDraw||0) + 2;
+        addLog(`→ 重ねがけ発動！ 次の${actorLabel(who)}のターン、ドロー+2。`);
+      }
+      break;
+    }
+    case 'heal300CondCp1': {
+      const before = p.hp;
+      p.hp = p.hp + eff.heal; // カード効果の回復は最大HPを超えてよい
+      addLog(`→ ${actorLabel(who)}のHPが${p.hp-before}回復した。`);
+      if(wasAlreadyOnField && !p.cpBonusGrantedThisTurn){
+        p.nextTurnExtraCp = (p.nextTurnExtraCp||0) + 1;
+        p.cpBonusGrantedThisTurn = true;
+        addLog(`→ 重ねがけ発動！ 次の${actorLabel(who)}のターン、CP+1。`);
+      }
+      break;
+    }
+    case 'drawCondCp1': {
+      drawExtra(p, 1);
+      addLog(`→ ${actorLabel(who)}はデッキから1枚引いた。`);
+      if(wasAlreadyOnField && !p.cpBonusGrantedThisTurn){
+        p.cp = Math.min(p.cpMax, p.cp + 1);
+        p.cpBonusGrantedThisTurn = true;
+        addLog(`→ 重ねがけ発動！ CPが1回復した。`);
+      }
+      break;
+    }
+    case 'drawOnly':
+      drawExtra(p, 1);
+      addLog(`→ ${actorLabel(who)}はデッキから1枚引いた。`);
+      break;
+    default:
+      break; // weaponTypeBoost / attrBoost は常時効果のためcalcFieldAtk側で処理
+  }
+}
+
+// 同じキャラクター（トリ）の別スタイルが既に場にある場合、そのスロット番号を返す（なければ-1）
+function findConflictingBirdSlot(styleSlots, card){
+  if(!card.bird) return -1;
+  for(let i=0;i<3;i++){
+    if(styleSlots[i] && styleSlots[i].card.bird===card.bird && styleSlots[i].card.id!==card.id) return i;
+  }
+  return -1;
+}
+
+// リーダーと同じカードを重ねる：重ねがけ回数のみ増える（HP上限は変化しない）
+function stackOntoLeader(who, handIdx){
+  const p = game[who];
+  const c = p.hand[handIdx];
+  if(!c || c.id!==p.leader.cardId) return;
+  if((p.leader.leaderStackCount||1) >= 3) return;
+  if(p.cp < c.cp) return;
+
+  p.hand.splice(handIdx,1);
+  p.cp -= c.cp;
+  p.leader.leaderStackCount = Math.min(3, (p.leader.leaderStackCount||1)+1);
+  addLog(`${actorLabel(who)}がリーダーにカードを重ねた！（重ねがけ ${p.leader.leaderStackCount}/3）`);
+  game.playsUsedThisTurn++;
+  renderBattle();
+}
+
+function playCard(who, handIdx, slotIndex){
+  const p = game[who];
+  const c = p.hand[handIdx];
+  if(!c || p.cp < c.cp) return;
+
+  // リーダーと同じキャラクター（トリ）のスタイルカードは、リーダーそのもの以外は場に出せない
+  if(c.type==='style' && p.leader.bird && c.bird===p.leader.bird && c.id!==p.leader.cardId) return;
+
+  p.hand.splice(handIdx,1);
+  p.cp -= c.cp;
+
+  if(c.type==='style' || c.type==='weapon'){
+    const slots = c.type==='style' ? p.style : p.weapon;
+    let wasAlreadyOnField=false;
+    let targetIndex = null;
+
+    // 同キャラクターは同時に場に出せない：既に別スロットにいる場合は、そのスロットへの入れ替えを強制する
+    if(c.type==='style'){
+      const conflictIdx = findConflictingBirdSlot(slots, c);
+      if(conflictIdx>=0) targetIndex = conflictIdx;
+    }
+
+    if(targetIndex===null && Number.isInteger(slotIndex) && slotIndex>=0 && slotIndex<3){
+      targetIndex = slotIndex;
+    }
+
+    if(targetIndex!==null){
+      // 指定（または同キャラ強制）のスロットに配置する
+      if(slots[targetIndex] && slots[targetIndex].card.id===c.id){
+        slots[targetIndex].count = Math.min(3, slots[targetIndex].count+1);
+        wasAlreadyOnField = true;
+      } else {
+        if(slots[targetIndex]) addLog(`${actorLabel(who)}の「${slots[targetIndex].card.name}」が場から外れた。`);
+        slots[targetIndex] = {card:c, count:1};
+      }
+    } else {
+      // slotIndex未指定（AI等）：同名カードがあれば重ね、なければ空きスロット、なければ0番へ
+      let placed=false;
+      for(let i=0;i<3;i++){
+        if(slots[i] && slots[i].card.id===c.id){
+          slots[i].count = Math.min(3, slots[i].count+1);
+          placed=true; wasAlreadyOnField=true; break;
+        }
+      }
+      if(!placed){
+        const emptyIdx = slots.findIndex(s=>!s);
+        const targetIdx = emptyIdx>=0 ? emptyIdx : 0;
+        slots[targetIdx] = {card:c, count:1};
+      }
+    }
+
+    addLog(`${actorLabel(who)}が「${c.name}」を場に出した。`);
+    game.playsUsedThisTurn++;
+
+    if(c.type==='style' && c.effect){
+      applyStyleOnPlayEffect(p, c, wasAlreadyOnField, who);
+    }
+    renderBattle();
+  } else if(c.type==='summon'){
+    // 召喚柱：使うとターンが即終了
+    addLog(`${actorLabel(who)}が召喚柱「${c.name}」を発動！`);
+    const oppSide = who==='me' ? 'enemy' : 'me';
+    const opp = game[oppSide];
+    const eff = c.effect;
+    if(eff.atk){
+      p.summonAtkBonus = (p.summonAtkBonus||0) + eff.atk;
+    }
+    if(eff.kind==='atk_and_enemy_cp_down'){
+      opp.pendingCpDown += eff.cpDown;
+      addLog(`→ 次の${actorLabel(oppSide)}のターン、CPが${eff.cpDown}減少する。`);
+    } else if(eff.kind==='atk_and_disable_weapon' || eff.kind==='atk_and_disable_style'){
+      const slotType = eff.kind==='atk_and_disable_weapon' ? 'weapon' : 'style';
+      const idxs=[];
+      opp[slotType].forEach((s,i)=>{ if(s) idxs.push(i); });
+      if(idxs.length){
+        const i = idxs[Math.floor(Math.random()*idxs.length)];
+        opp.disableNext = {type:slotType, i};
+        addLog(`→ ${actorLabel(oppSide)}の${slotType==='weapon'?'武器':'スタイル'}札を1枚、次のターン開始時まで無効化。`);
+      }
+    } else if(eff.kind==='atk_and_self_attr_now'){
+      p.attrOverride = {value:eff.targetAttr, expire:'immediate', casterSide:who};
+      addLog(`→ このターン中、${actorLabel(who)}の属性が${ATTR_LABEL[eff.targetAttr]}に変わる。`);
+    } else if(eff.kind==='atk_and_self_attr_persist'){
+      p.attrOverride = {value:eff.targetAttr, expire:'casterNextTurn', casterSide:who};
+      addLog(`→ 次の${actorLabel(who)}のターン開始時まで、${actorLabel(who)}の属性が${ATTR_LABEL[eff.targetAttr]}に変わる。`);
+    } else if(eff.kind==='enemy_attr_now'){
+      opp.attrOverride = {value:eff.targetAttr, expire:'immediate', casterSide:who};
+      addLog(`→ このターン中、${actorLabel(oppSide)}の属性が${ATTR_LABEL[eff.targetAttr]}に変わる。`);
+    } else if(eff.kind==='enemy_attr_persist'){
+      opp.attrOverride = {value:eff.targetAttr, expire:'casterNextTurn', casterSide:who};
+      addLog(`→ 次の${actorLabel(who)}のターン開始時まで、${actorLabel(oppSide)}の属性が${ATTR_LABEL[eff.targetAttr]}に固定される。`);
+    }
+    renderBattle();
+    finishAttackPhase(who);
+  }
+}
+
+function applyDisable(p){
+  if(p.disableNext){
+    const {type,i} = p.disableNext;
+    const slots = type==='weapon' ? p.weapon : p.style;
+    slots[i] = null;
+    addLog(`${p===game.me?actorLabel('me'):actorLabel('enemy')}の${type==='weapon'?'武器':'スタイル'}札が無効化されて場から外れた。`);
+    p.disableNext = null;
+  }
+}
+
+function finishAttackPhase(who){
+  const attacker = game[who];
+  const defender = who==='me' ? game.enemy : game.me;
+
+  const isVeryFirstTurn = (game.turn===1 && who==='me' && game.firstTurnPlayer);
+  if(!isVeryFirstTurn){
+    const atk = calcFieldAtk(attacker);
+    const myAttr = dominantAttr(attacker), enAttr = dominantAttr(defender);
+    const leaderSkill = attacker.leader.leaderSkill;
+    const mult = attrMultiplier(myAttr, enAttr, leaderSkill);
+    const dmg = Math.round(atk*mult);
+    defender.hp -= dmg;
+    addLog(`${actorLabel(who)}の攻撃！ 合計ATK ${atk.toLocaleString()}${mult>1?` ×属性有利(${mult.toFixed(2)})`:''} → ダメージ ${dmg.toLocaleString()}`);
+  } else {
+    addLog('先攻1ターン目は攻撃できない。');
+  }
+  attacker.summonAtkBonus = 0;
+  // 「このターン中」限定の属性上書きは、この攻撃の解決をもって終了する
+  if(attacker.attrOverride && attacker.attrOverride.expire==='immediate') attacker.attrOverride = null;
+  if(defender.attrOverride && defender.attrOverride.expire==='immediate') defender.attrOverride = null;
+
+  if(defender.hp<=0){ return endGame(who); }
+  if(attacker.hp<=0){ return endGame(who==='me'?'enemy':'me'); }
+
+  if(who==='me'){
+    // 相手（AIまたはゲスト）のターンへ
+    startTurnFor('enemy');
+    renderBattle();
+    if(game.mode!=='online'){
+      setTimeout(()=>aiTakeTurn(), 500);
+    }
+    // オンライン時はここで待機し、ゲストからのアクション受信で進行する
+  } else {
+    // 自分（ホスト/オフライン主体）のターンへ戻る
+    game.turn++;
+    startTurnFor('me');
+    renderBattle();
+  }
+}
+
+function startTurnFor(who){
+  const p = game[who];
+  game.currentTurnSide = who;
+  applyDisable(p);
+  addLog(`── ターン${game.turn}：${actorLabel(who)}の番 ──`, true);
+
+  // 「次の自分のターン開始時まで」の属性上書きは、発動者自身のターンが来たら解除する
+  [game.me, game.enemy].forEach(pl=>{
+    if(pl.attrOverride && pl.attrOverride.expire==='casterNextTurn' && pl.attrOverride.casterSide===who){
+      pl.attrOverride = null;
+    }
+  });
+
+  p.cpMax = CP_MAX + (p.leader.leaderSkill==='water'?1:0);
+  p.cp = Math.max(1, p.cpMax - (p.pendingCpDown||0));
+  p.pendingCpDown = 0;
+  if(p.nextTurnExtraCp){
+    p.cp = Math.min(p.cpMax, p.cp + p.nextTurnExtraCp);
+    addLog(`→ 重ねがけの効果で${actorLabel(who)}のCPが+${p.nextTurnExtraCp}された。`);
+    p.nextTurnExtraCp = 0;
+  }
+  p.cpBonusGrantedThisTurn = false; // 「次のターンCP+1」系の1ターン1度制限をリセット
+
+  drawTo(p, 5 + (p.leader.leaderSkill==='volt'?1:0));
+  if(p.nextTurnExtraDraw){
+    drawExtra(p, p.nextTurnExtraDraw);
+    addLog(`→ 重ねがけの効果で${actorLabel(who)}はカードを${p.nextTurnExtraDraw}枚追加で引いた。`);
+    p.nextTurnExtraDraw = 0;
+  }
+  game.playsUsedThisTurn = 0;
+}
+
+function aiTakeTurn(){
+  const p = game.enemy;
+  let played = 0;
+  // simple heuristic: play summon if it has high CP available and hand has one and CP>=3 and random chance
+  const summonIdx = p.hand.findIndex(c=>c.type==='summon');
+  if(summonIdx>=0 && p.cp>=p.hand[summonIdx].cp && Math.random()<0.35){
+    playCard('enemy', summonIdx);
+    return; // summon ends the turn
+  }
+  while(played < MAX_PLAYS_PER_TURN){
+    // pick best affordable non-summon card
+    let bestIdx=-1, bestScore=-1;
+    p.hand.forEach((c,idx)=>{
+      if(c.type==='summon') return;
+      if(p.cp < c.cp) return;
+      if(c.type==='style' && p.leader.bird && c.bird===p.leader.bird && c.id!==p.leader.cardId) return;
+      const score = c.type==='weapon' ? c.baseAtk : (c.baseAtk||160)*1.1;
+      if(score>bestScore){ bestScore=score; bestIdx=idx; }
+    });
+    if(bestIdx<0) break;
+    playCard('enemy', bestIdx);
+    played++;
+    if(game.over) return;
+  }
+  finishAttackPhase('enemy');
+}
+
+function showResultForSide(winnerSideAbsolute){
+  const iWon = winnerSideAbsolute === mySide();
+  const overlay = document.getElementById('resultOverlay');
+  const text = document.getElementById('resultText');
+  text.textContent = iWon ? '勝利！' : '敗北…';
+  text.className = 'big '+(iWon?'win':'lose');
+  overlay.classList.add('show');
+}
+
+function endGame(winnerSideAbsolute){
+  game.over = true;
+  game.winnerSide = winnerSideAbsolute;
+  addLog(`── ${actorLabel(winnerSideAbsolute)}の勝利！ ──`, true);
+  // 再戦時にあらためて双方の準備完了を求めるため、ready状態をリセットしておく
+  hostOwnReady = false; guestDeckMsg = null;
+  renderBattle();
+  // 攻撃エフェクトが目に入ってから勝敗メッセージが出るよう、少し間を空ける
+  setTimeout(()=>showResultForSide(winnerSideAbsolute), RESULT_DISPLAY_DELAY_MS);
+}
+
+/* ---------------- init ---------------- */
+renderBuilder();
+{
+  const uEl = document.getElementById('usernameInput');
+  if(uEl) uEl.value = myUsername;
+}
+</script>
+</body>
+</html>
