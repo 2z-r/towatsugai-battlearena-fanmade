@@ -6,7 +6,7 @@
 
 ## 遊ぶ
 
-**https://（ユーザー名）.github.io/（リポジトリ名）/**
+**https://2z-r.github.io/towatsugai-battlearena-fanmade/**
 
 インストール不要。ブラウザで開くだけで遊べます（スマホ縦画面対応）。
 
